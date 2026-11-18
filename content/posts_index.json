@@ -1,5 +1,24 @@
 [
   {
+    "slug": "what-a-day-is-worth",
+    "title": "What a day is worth",
+    "date": "December 9, 2026",
+    "dateISO": "2026-12-09",
+    "author": "Neal Mitchell",
+    "categories": [
+      "Portfolio"
+    ],
+    "tags": [
+      "FTTM",
+      "cost of delay",
+      "economics",
+      "portfolio",
+      "AI"
+    ],
+    "excerpt": "Most product teams know their budget to the dollar and cannot say what a day of delay costs. Fast teams can, and they use the number three ways: tradeoffs get priced in the meeting where they come up, teams pay to save a day whenever the day is worth more than the spend, and urgency stops waiting for the deadline. This article shows the practice at portfolio scale with a client example: five products for AI data centers, each project team owning a cost of delay model, built in the Cost-of-delayAI workbook that ships with fastProjectAI and refreshed monthly as the market, the customers and the team's own fastProject schedule change, synthesized into one executive dashboard by a Claude skill an agent runs every month. In the illustration, a day across the portfolio is worth $8.5 million, and nine days of delay cost as much as all five R&D budgets combined. The paper and the example dashboard are downloadable.",
+    "imageCount": 4
+  },
+  {
     "slug": "the-no-tradeoff-paradigm",
     "title": "The no-tradeoff paradigm",
     "date": "December 8, 2026",
