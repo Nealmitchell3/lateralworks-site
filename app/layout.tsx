@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
-import { DM_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { siteConfig, siteOrganization } from "@/content/site-data";
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  style: ["normal", "italic"],
+// DM Sans is self-hosted from app/fonts so no build (Vercel or localhost)
+// depends on reaching Google Fonts. Do not switch back to next/font/google.
+const dmSans = localFont({
+  src: [
+    { path: "./fonts/dm-sans-latin-normal.woff2", weight: "300 700", style: "normal" },
+    { path: "./fonts/dm-sans-latin-italic.woff2", weight: "300 700", style: "italic" },
+  ],
   variable: "--font-dm-sans",
   display: "swap",
 });

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "prebuild": "node scripts/extract-pdf-text.js",
-    "build": "next build && pagefind --site out",
+    "build": "next build && node scripts/verify-fonts.js && pagefind --site out",
     "start": "next start",
     "lint": "next lint"
   },
