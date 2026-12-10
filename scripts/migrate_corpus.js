@@ -22,7 +22,7 @@ const CORPUS     = path.join(HOME, 'Downloads', 'lateralworks_corpus');
 const IDEAS_SRC  = path.join(CORPUS, 'ideas');
 const IMAGES_SRC = path.join(CORPUS, 'images');
 
-const SITE       = path.join(HOME, 'Downloads', 'lateralworks-site');
+const SITE       = path.join(HOME, 'Documents', 'lateralworks-site');
 const POSTS_DST  = path.join(SITE, 'content', 'posts');
 const IMAGES_DST = path.join(SITE, 'public', 'images', 'ideas');
 const INDEX_FILE = path.join(SITE, 'content', 'posts_index.json');

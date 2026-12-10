@@ -3,7 +3,7 @@
 ## First-Time Setup
 
 ```bash
-cd Downloads\lateralworks-site
+cd ~/Documents/lateralworks-site
 npm install
 ```
 
@@ -48,6 +48,6 @@ git push -u origin main
 
 ## Common Errors
 
-- **"cannot find path"** → Run `cd Downloads\lateralworks-site` first
+- **"cannot find path"** → Run `cd ~/Documents/lateralworks-site` first
 - **Build fails** → Check `content/site-data.ts` for missing commas/quotes
 - **Site looks old** → Hard refresh: Ctrl+Shift+R

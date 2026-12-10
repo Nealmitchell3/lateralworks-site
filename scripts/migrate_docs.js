@@ -4,8 +4,8 @@
  *
  * Reads markdown files from ~/Downloads/lateralworks_corpus/tools/
  * (the corpus folder is named "tools" — that stays as-is)
- * Writes JSON to ~/Downloads/lateralworks-site/content/docs/
- * Writes index to ~/Downloads/lateralworks-site/content/docs_index.json
+ * Writes JSON to ~/Documents/lateralworks-site/content/docs/
+ * Writes index to ~/Documents/lateralworks-site/content/docs_index.json
  */
 
 const fs = require('fs');
@@ -19,7 +19,7 @@ const HOME       = os.homedir();
 const CORPUS     = path.join(HOME, 'Downloads', 'lateralworks_corpus');
 const SRC        = path.join(CORPUS, 'tools');     // corpus folder name stays "tools"
 
-const SITE       = path.join(HOME, 'Downloads', 'lateralworks-site');
+const SITE       = path.join(HOME, 'Documents', 'lateralworks-site');
 const DOCS_DST   = path.join(SITE, 'content', 'docs');
 const INDEX_FILE = path.join(SITE, 'content', 'docs_index.json');
 

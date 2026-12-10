@@ -15,7 +15,7 @@ const os = require('os');
 const cheerio = require('cheerio');
 
 const HOME    = os.homedir();
-const SITE    = path.join(HOME, 'Downloads', 'lateralworks-site');
+const SITE    = path.join(HOME, 'Documents', 'lateralworks-site');
 const DOCS    = path.join(SITE, 'content', 'docs');
 const IMAGES  = path.join(SITE, 'public', 'images', 'docs');
 const INDEX   = path.join(SITE, 'content', 'docs_index.json');

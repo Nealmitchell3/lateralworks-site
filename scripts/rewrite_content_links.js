@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const SITE      = path.join(os.homedir(), 'Downloads', 'lateralworks-site');
+const SITE      = path.join(os.homedir(), 'Documents', 'lateralworks-site');
 const POSTS_DIR = path.join(SITE, 'content', 'posts');
 const DOCS_DIR  = path.join(SITE, 'content', 'docs');
 

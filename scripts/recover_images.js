@@ -20,7 +20,7 @@ const cheerio = require('cheerio');
 
 // ── Paths ───────────────────────────────────────────────────────────
 const HOME    = os.homedir();
-const SITE    = path.join(HOME, 'Downloads', 'lateralworks-site');
+const SITE    = path.join(HOME, 'Documents', 'lateralworks-site');
 const POSTS   = path.join(SITE, 'content', 'posts');
 const IMAGES  = path.join(SITE, 'public', 'images', 'ideas');
 const INDEX   = path.join(SITE, 'content', 'posts_index.json');
