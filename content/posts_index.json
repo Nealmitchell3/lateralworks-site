@@ -1,5 +1,24 @@
 [
   {
+    "slug": "7-day-or-5-day-calendar",
+    "title": "7-day or 5-day calendar?",
+    "date": "December 10, 2026",
+    "dateISO": "2026-12-10",
+    "author": "Neal Mitchell",
+    "categories": [
+      "Planning"
+    ],
+    "tags": [
+      "FTTM",
+      "scheduling",
+      "critical path",
+      "Microsoft Project",
+      "fastProject"
+    ],
+    "excerpt": "\"A 7-day calendar? We are not working weekends.\" Nobody is. A schedule measures how long a task takes on the wall calendar, and the two calendars are two ways of counting the same stretch: the same two weeks of work is 14 days on one and 10 on the other, handing off on the same Monday. Either calendar gives the same schedule. Mixing them breaks it: put a 7-day task in front of a 5-day task and Microsoft Project turns the weekend between them into slack, the first task drops off the critical path, and the work feeding the path goes unwatched. Elapsed days do not fix it. Pick one calendar, convert estimates once on entry, and if the project ever switches, compare the dates before trusting them. The two-page note is downloadable.",
+    "imageCount": 3
+  },
+  {
     "slug": "what-a-day-is-worth",
     "title": "What a day is worth",
     "date": "December 9, 2026",
