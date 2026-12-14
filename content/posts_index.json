@@ -1,5 +1,34 @@
 [
   {
+    "slug": "define-the-end-state-first",
+    "url": "/ideas/define-the-end-state-first",
+    "title": "Define the end state first",
+    "date": "December 14, 2026",
+    "dateISO": "2026-12-14",
+    "author": "Neal Mitchell",
+    "categories": [
+      "AI"
+    ],
+    "tags": [
+      "AI",
+      "problem definition",
+      "end state",
+      "System Dynamics",
+      "Claude Code",
+      "FTTM"
+    ],
+    "excerpt": "AI is only as good as the person prompting it. Define the end state properly first and you get good results. Most people cannot define the end state clearly, so they get a bad result or more information than any human can absorb, then blame the tool. An interactive System Dynamics model of a module supply chain, built live with Claude Code while the problem was being described, shows the alternative.",
+    "images": [],
+    "externalLinks": [
+      "https://hbr.org/2023/06/ai-prompt-engineering-isnt-the-future",
+      "https://x.com/atmoio/status/2125595888160772119",
+      "https://www.tiktok.com/t/ZPF2RYoq2",
+      "https://quoteinvestigator.com/2014/05/22/solve/",
+      "https://archive.org/details/sevenhabitsofhi00cove"
+    ],
+    "imageCount": 3
+  },
+  {
     "slug": "7-day-or-5-day-calendar",
     "title": "7-day or 5-day calendar?",
     "date": "December 10, 2026",

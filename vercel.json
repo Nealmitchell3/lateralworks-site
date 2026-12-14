@@ -1,6 +1,11 @@
 {
   "redirects": [
     {
+      "source": "/models/module-supply-chain-system-dynamics-model.html",
+      "destination": "/models/module-supply-chain-system-dynamics-model/",
+      "permanent": true
+    },
+    {
       "source": "/projects",
       "destination": "/results",
       "permanent": true

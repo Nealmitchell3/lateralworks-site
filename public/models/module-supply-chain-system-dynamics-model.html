@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module supply chain System Dynamics model</title>
+<meta name="claude:search" content="An interactive System Dynamics model of a semiconductor module supply chain, from FET and driver wafer fabs through die embedding, SMT assembly and final test to the board builder. Pick a disruption or demand scenario, move sliders for cycle times, yields, capacity and planning policy, and watch shipments, backlog, work in process and wafer starts respond. Graystone stock and flow diagram with a week scrubber, charts, and a Vensim-style equation listing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering model shown to a program team, graphics-desk calm
+   IDEA a generic module supply chain flow chart brought to life: graystone boxes with stock levels moving inside them
+   PICTURE the service chart (shipments, finished goods, backlog) up top; the live stock and flow diagram in its own band
+   COLOUR lateralworks graystone: slate ink and headers, logo orange #F08C00 for the FET lane, blue drivers, green caps, brick red for shortfall, pale warm cream for the maker's own sites
+   TYPE Inter Tight 600 for headings and figures, Inter for text
+   LAYOUT laptop: controls column left, finding + KPIs + chart right; diagram full width; phone: title, KPIs, chart, controls */
+:root{color-scheme:light dark;
+--bg:light-dark(#F0F1F2,#15171A);--panel:light-dark(#ffffff,#1E2124);--ink:light-dark(#3D434A,#E9EBEE);--muted:light-dark(#6E747C,#9AA0A6);
+--rule:light-dark(#DADDE0,#363B41);--head:light-dark(#3D434A,#333940);--cream:light-dark(#FDF1E1,#3C2F1C);--callout:light-dark(#FDF1E1,#2B2318);
+--c1:light-dark(#F08C00,#F0A433);--c2:light-dark(#5B7DB1,#7FA3D4);--c3:light-dark(#C0392B,#E0604A);--c4:light-dark(#4E8A5A,#6FAE7E);
+--s1:light-dark(#7A4A08,#FBD8A3);--s2:light-dark(#B36E08,#F6B04D);--s3:light-dark(#F08C00,#F08C00);--s4:light-dark(#F6B04D,#B36E08);--s5:light-dark(#FBD8A3,#7A4A08)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.fig-num{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,16px)}
+.topline{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted);border-bottom:1px solid var(--rule);padding:18px 0 8px}
+.kicker{font-size:19px;color:var(--muted);margin:18px 0 2px;font-weight:400}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.08;margin:0 0 14px;font-weight:700;text-wrap:balance;max-width:30ch}
+h1::after{content:"";display:block;width:150px;height:4px;background:var(--ink);margin-top:10px}
+.lead{background:var(--callout);padding:14px 18px;font-size:15.5px;margin:0 0 22px;max-width:none}
+.lead b{color:var(--c1)}
+.main{display:grid;grid-template-columns:330px minmax(0,1fr);grid-template-areas:"ctl res";gap:24px;align-items:start}
+.ctl{grid-area:ctl;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:var(--panel);border:1px solid var(--rule)}
+.res{grid-area:res}
+.panelhead{background:var(--head);color:#fff;font:600 14px "Inter Tight",sans-serif;padding:8px 12px}
+.tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--rule)}
+.tabs button{flex:1 1 auto;border:0;background:none;color:var(--muted);font:500 13.5px Inter,sans-serif;padding:10px 3px;min-height:44px;cursor:pointer;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--c1)}
+.tabs button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--c2);outline-offset:2px}
+.pane{padding:10px 12px 14px}
+.pane[hidden]{display:none}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.presets button{border:1px solid var(--rule);background:var(--bg);color:var(--ink);font:500 13.5px Inter,sans-serif;padding:8px;min-height:44px;text-align:left;cursor:pointer;line-height:1.25}
+.presets button[aria-pressed=true]{background:var(--head);color:#fff;border-color:var(--head)}
+.grp{font:600 13px "Inter Tight",sans-serif;color:var(--muted);margin:12px 0 4px;border-top:1px solid var(--rule);padding-top:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:4px 0}
+.row label{font-size:13.5px;line-height:1.25}
+.row output{font:600 13.5px Inter,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--c1);height:24px;margin:0}
+.src{font-size:11.5px;color:var(--muted);margin-left:4px;white-space:nowrap}
+.src.m{color:var(--c1)}
+select{width:100%;font:16px Inter,sans-serif;padding:8px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);min-height:44px}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btn{border:1px solid var(--ink);background:none;color:var(--ink);font:500 14px Inter,sans-serif;padding:8px 14px;min-height:44px;cursor:pointer}
+.btn.solid{background:var(--ink);color:var(--bg)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);margin-bottom:16px}
+.kpi{background:var(--panel);padding:10px 12px}
+.kpi .l{font-size:13px;color:var(--muted)}
+.kpi .v{font:700 clamp(22px,2.6vw,30px)/1.1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .d{font-size:13px;color:var(--muted)}
+.kpi.bad .v{color:var(--c3)}
+.card{background:var(--panel);border:1px solid var(--rule);margin-bottom:16px}
+.card h3{font-size:16px;margin:0;padding:10px 14px 0;font-weight:600}
+.card .sub{font-size:13px;color:var(--muted);padding:0 14px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;padding:6px 14px 0}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.legend i.dash{background:repeating-linear-gradient(90deg,var(--ink) 0 4px,transparent 4px 7px)!important}
+.legend i.blk{height:10px;width:10px}
+.fig{position:relative;min-height:300px;margin:4px 6px 8px}
+.fig.sm{min-height:240px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:12.5px Inter,sans-serif;fill:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--rule);box-shadow:0 2px 8px rgb(0 0 0/.12);font-size:13px;padding:6px 9px;z-index:5;white-space:nowrap;display:none}
+.tip b{font-weight:600}
+.tip i{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:2px}
+.band{padding:26px 0}
+.band h2{font-size:clamp(22px,2.4vw,28px);margin:0 0 4px;line-height:1.15}
+.band .sub2{color:var(--muted);font-size:15px;margin:0 0 12px;max-width:80ch}
+.scroll{overflow-x:auto}
+.diagram{background:var(--panel);border:1px solid var(--rule)}
+.diagram svg{display:block;width:100%;min-width:980px;height:auto}
+.scrub{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--rule)}
+.scrub input{flex:1 1 240px;accent-color:var(--c1);height:30px}
+.scrub output{font:600 15px "Inter Tight",sans-serif;white-space:nowrap;min-width:8.5em}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.strip{display:flex;gap:1px;height:28px;margin:8px 14px 4px}
+.strip span{flex:1;background:var(--rule)}
+.axis{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin:0 14px 12px}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--panel)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font:600 13.5px "Inter Tight",sans-serif;background:var(--head);color:#fff}
+td.n{white-space:nowrap}
+pre{background:var(--panel);border:1px solid var(--rule);padding:14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:520px;overflow:auto;margin:8px 0 0}
+details summary{cursor:pointer;font:600 16px "Inter Tight",sans-serif;padding:8px 0;min-height:44px}
+footer{border-top:1px solid var(--rule);margin-top:20px;padding:16px 0 28px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.logo{height:26px;width:auto;display:block}
+@media(max-width:1000px){.main{grid-template-columns:290px minmax(0,1fr)}}
+@media(max-width:820px){.main{grid-template-columns:minmax(0,1fr);grid-template-areas:"res" "ctl"}.ctl{position:static;max-height:none}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.kpis{grid-template-columns:1fr 1fr}.kpi:last-child:nth-child(odd){grid-column:1/-1}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 8px}.stack td::before{content:attr(data-l);color:var(--muted);flex:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topline"><span>lateralworks · FTTM</span><span>Module supply chain · generic System Dynamics model v1 · Dec 2026</span></div>
+  <p class="kicker">Module supply chain System Dynamics model</p>
+  <h1 id="headline">Loading the model…</h1>
+  <p class="lead"><b>Every module waits 25 weeks for its wafer.</b> The model runs a two-die module launch route day by day: FET die from a wafer fab through post-processing and die embedding, driver die from a second fab through probe and bump, and capacitors from a dedicated supplier, all meeting at SMT assembly, then final test and shipment to the board builder. Every name and value here is illustrative: cycle times carry an <span class="src">example</span> tag, and yields, capacity, demand, transit and the planning policy are marked <span class="src m">assumed</span> beside each slider.</p>
+  <div class="main">
+    <aside class="ctl" aria-label="Model inputs">
+      <div class="panelhead">Scenario and inputs</div>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div id="panes"></div>
+    </aside>
+    <section class="res">
+      <div class="kpis" id="kpis"></div>
+      <div class="card">
+        <h3>Shipments to the board builder, finished goods and backlog</h3>
+        <div class="sub">Thousand modules. Finished goods plot above zero, unfilled orders below.</div>
+        <div class="legend" id="lg1"></div>
+        <div class="fig" id="f1"><svg></svg><div class="tip"></div></div>
+      </div>
+      <div class="card">
+        <h3>Wafer starts and capacitor orders against demand</h3>
+        <div class="sub">Percent of steady state. Swings larger than demand's are the bullwhip from the customer back to the wafer fab.</div>
+        <div class="legend" id="lg3"></div>
+        <div class="fig sm" id="f3"><svg></svg><div class="tip"></div></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="band" id="flow">
+    <h2>Stock and flow diagram</h2>
+    <p class="sub2">Each box is a stock of work in process, in thousand module equivalents (one equivalent is four FET die or one driver die). The bar shows the stock against its steady-state level, the tick marking 100%. Drag the week slider or press play to watch a disruption move through the route.</p>
+    <div class="diagram">
+      <div class="scroll"><svg id="sfd" viewBox="0 0 1200 610" role="img" aria-label="Stock and flow diagram of the module route"></svg></div>
+      <div class="scrub"><button class="btn solid" id="play" type="button">Play</button><input type="range" id="wk" min="0" max="77" value="0" aria-label="Week"><output id="wkout">Week 1</output></div>
+    </div>
+  </section>
+
+  <section class="band two">
+    <div class="card" style="margin:0">
+      <h3>Work in process along the FET lane</h3>
+      <div class="sub">Thousand module equivalents, stacked by site. Includes inbound transit and queues.</div>
+      <div class="legend" id="lg2"></div>
+      <div class="fig sm" id="f2"><svg></svg><div class="tip"></div></div>
+    </div>
+    <div class="card" style="margin:0">
+      <h3>What limits SMT starts each week</h3>
+      <div class="sub">A module starts only when strips, a driver die and a full set of capacitors are all on hand and the line has room.</div>
+      <div class="legend" id="lg4"></div>
+      <div class="strip" id="strip"></div>
+      <div class="axis"><span>Week 1</span><span>Week 26</span><span>Week 52</span><span id="axend">Week 78</span></div>
+      <div class="sub" id="limtext" style="padding-bottom:14px"></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <h2>What the inputs are</h2>
+    <p class="sub2">The route and the sites are generic. Every value is a placeholder sized to be plausible, not data. Replace these first with your own.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Input</th><th>Value in the model</th><th>Basis</th></tr></thead>
+      <tbody id="assume"></tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="band">
+    <h2>Model structure</h2>
+    <p class="sub2">Each site is a conveyor of its cycle time, fed from a queue and limited by capacity, with yield taken at completion. Shipments draw on finished goods at the test site; unfilled orders wait as backlog. The module maker sets FET and driver wafer starts with an anchoring-and-adjustment rule: forecast demand, plus a correction toward target finished goods, plus a weighted correction toward the target supply line. SMT assembly orders capacitors the same way. The supply line weight is the lever that sets the bullwhip: below 1 the planner under-counts the 25 weeks already in the pipe.</p>
+    <details>
+      <summary>Equation listing for Vensim or Stella, at the current inputs</summary>
+      <button class="btn" id="copy" type="button">Copy equations</button> <span id="copied" class="src"></span>
+      <pre id="eqs"></pre>
+    </details>
+  </section>
+
+  <footer>
+    <img class="logo" src="data:image/png;base64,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" alt="lateralworks">
+    <div>Module supply chain System Dynamics model v1 · generic example, every name and value illustrative · no client data</div>
+  </footer>
+</div>
+<script>
+{
+// Module route System Dynamics engine. Daily step, conveyors for cycle times.
+// Internal unit: module equivalents (ME). FET: 1 ME = 4 die. Driver: 1 ME = 1 die. Caps counted singly.
+const DEF = {
+  horizonWk: 78,
+  // cycle times, days
+  ctFab: 42, ctPost: 28, ctEmb: 42, ctSmt: 21, ctFin: 21,
+  ctDfab: 42, ctProbe: 7, ctBump: 10, ctCapSup: 56,
+  trIntl: 5, trLocal: 2,
+  // yields
+  yFab: 0.95, yPost: 0.90, yEmb: 0.92, ySmt: 0.97, yFin: 0.96,
+  yDfab: 0.95, yProbe: 0.92, yBump: 0.98,
+  // units
+  fetDiePerWafer: 8000, drvDiePerWafer: 6000, capsPerModule: 12, fetPerModule: 4,
+  // capacity: fabs and wafer steps in wafers/wk, others in modules/wk
+  capFab: 45, capPost: 45, capEmb: 75000, capSmt: 68000, capFin: 66000,
+  capDfab: 15, capProbe: 15, capBump: 15,
+  // demand
+  demand: 50000, stepPct: 0, stepWk: 6, noisePct: 0,
+  // policy
+  ssWk: 3, tInv: 4, tSl: 4, beta: 0.7, tFcst: 4, drvBankWk: 2, capBankWk: 4,
+  // disruption
+  dType: 'none', dStart: 8, dDur: 3, dSev: 100,
+};
+
+function conveyor(len, fill) { const a = new Array(Math.max(1, Math.round(len))).fill(fill); return a; }
+const sum = a => a.reduce((s, v) => s + v, 0);
+
+function simulate(P, opts = {}) {
+  const p = { ...DEF, ...P };
+  const noDisrupt = opts.noDisrupt;
+  const H = p.horizonWk * 7;
+  const fetME = p.fetDiePerWafer / p.fetPerModule; // ME per FET wafer
+  const drvME = p.drvDiePerWafer;                 // ME per driver wafer
+  const yAll = p.yFab * p.yPost * p.yEmb * p.ySmt * p.yFin;
+  const yD = p.yDfab * p.yProbe * p.yBump;
+  const ySmtFin = p.ySmt * p.yFin;
+  const d0 = p.demand / 7;
+  // steady-state start rates (ME/day)
+  const finS = d0 / p.yFin, smtS = finS / p.ySmt, embS = smtS / p.yEmb, postS = embS / p.yPost, fabS = postS / p.yFab;
+  const bumpS = smtS / p.yBump, probeS = bumpS / p.yProbe, dfabS = probeS / p.yDfab;
+  const capU0 = smtS * p.capsPerModule;
+  // stocks
+  const S = {
+    fab: conveyor(p.ctFab, fabS), tr1: conveyor(p.trIntl, postS), qPost: 0,
+    post: conveyor(p.ctPost, postS), tr2: conveyor(p.trIntl, embS), qEmb: 0,
+    emb: conveyor(p.ctEmb, embS), tr3: conveyor(p.trIntl, smtS), qSmt: 0,
+    smt: conveyor(p.ctSmt, smtS), tr4: conveyor(p.trIntl, finS), qFin: 0,
+    fin: conveyor(p.ctFin, finS), fg: p.ssWk * 7 * d0, backlog: 0,
+    dfab: conveyor(p.ctDfab, dfabS), dtr1: conveyor(p.trLocal, probeS), qProbe: 0,
+    probe: conveyor(p.ctProbe, probeS), dtr2: conveyor(p.trLocal, bumpS), qBump: 0,
+    bump: conveyor(p.ctBump, bumpS), dtr3: conveyor(p.trLocal, smtS),
+    drvBank: p.drvBankWk * 7 * smtS,
+    capsup: conveyor(p.ctCapSup, capU0), capStock: p.capBankWk * 7 * capU0,
+    fcst: d0,
+  };
+  const routeDays = p.ctFab + p.ctPost + p.ctEmb + p.ctSmt + p.ctFin + 4 * p.trIntl;
+  const drvRouteDays = p.ctDfab + p.ctProbe + p.ctBump + 3 * p.trLocal;
+  // seeded noise per week
+  let seed = 12345; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const noiseWk = Array.from({ length: p.horizonWk + 1 }, () => 1 + (rnd() * 2 - 1) * p.noisePct / 100);
+  const disr = (type, t) => !noDisrupt && p.dType === type && t >= p.dStart * 7 && t < (p.dStart + p.dDur) * 7;
+  const sevF = 1 - p.dSev / 100; // remaining fraction during disruption
+  const demandAt = t => {
+    let d = d0;
+    if (t >= p.stepWk * 7) d *= 1 + p.stepPct / 100;
+    if (disr('dip', t)) d *= sevF; // demand dip uses severity as % drop
+    return d * noiseWk[Math.floor(t / 7)];
+  };
+  const W = [];
+  let wk = null;
+  const newWk = i => ({ wk: i, demand: 0, ship: 0, fetStartsW: 0, drvStartsW: 0, capOrders: 0, fg: 0, backlog: 0,
+    wip: {}, lim: { flow: 0, cap: 0, drv: 0, caps: 0 }, ssLine: 0 });
+  let sumD = 0, sumFill = 0;
+  for (let t = 0; t < H; t++) {
+    if (t % 7 === 0) { wk = newWk(t / 7); W.push(wk); }
+    const fac = (type) => disr(type, t) ? sevF : 1;
+    // ---- FET lane completions (shift conveyors) ----
+    const fabOut = S.fab.shift() * p.yFab;
+    S.tr1.push(fabOut); S.qPost += S.tr1.shift();
+    const yPostNow = p.yPost * (disr('postY', t) ? sevF : 1);
+    const postOut = S.post.shift() * yPostNow; S.tr2.push(postOut); S.qEmb += S.tr2.shift();
+    const embOut = S.emb.shift() * p.yEmb; S.tr3.push(embOut); S.qSmt += S.tr3.shift();
+    const smtOut = S.smt.shift() * p.ySmt; S.tr4.push(smtOut); S.qFin += S.tr4.shift();
+    const finOut = S.fin.shift() * p.yFin; S.fg += finOut;
+    // driver lane
+    const dfabOut = S.dfab.shift() * p.yDfab; S.dtr1.push(dfabOut); S.qProbe += S.dtr1.shift();
+    const probeOut = S.probe.shift() * p.yProbe; S.dtr2.push(probeOut); S.qBump += S.dtr2.shift();
+    const bumpOut = S.bump.shift() * p.yBump; S.dtr3.push(bumpOut); S.drvBank += S.dtr3.shift();
+    // caps
+    S.capStock += S.capsup.shift() * fac('caps');
+    // ---- shipments to the board builder ----
+    const d = demandAt(t);
+    sumD += d; sumFill += Math.min(d, S.fg);
+    const want = S.backlog + d; const ship = Math.min(S.fg, want);
+    S.fg -= ship; S.backlog = want - ship;
+    // ---- downstream starts limited by capacity and inputs ----
+    const finStart = Math.min(S.qFin, p.capFin / 7 * fac('fin')); S.qFin -= finStart; S.fin.push(finStart);
+    const smtCap = p.capSmt / 7 * fac('smt');
+    const capsAvail = S.capStock / p.capsPerModule;
+    const smtStart = Math.max(0, Math.min(S.qSmt, smtCap, S.drvBank, capsAvail));
+    let lim = 'flow';
+    if (S.qSmt > smtStart + 1e-6) {
+      const m = Math.min(smtCap, S.drvBank, capsAvail);
+      lim = m === smtCap ? 'cap' : m === S.drvBank ? 'drv' : 'caps';
+    }
+    wk.lim[lim]++;
+    S.qSmt -= smtStart; S.drvBank -= smtStart; S.capStock -= smtStart * p.capsPerModule; S.smt.push(smtStart);
+    const embStart = Math.min(S.qEmb, p.capEmb / 7 * fac('emb')); S.qEmb -= embStart; S.emb.push(embStart);
+    const postStart = Math.min(S.qPost, p.capPost * fetME / 7 * fac('post')); S.qPost -= postStart; S.post.push(postStart);
+    const bumpStart = Math.min(S.qBump, p.capBump * drvME * p.yProbe / 7 * fac('bump'));
+    S.qBump -= bumpStart; S.bump.push(bumpStart);
+    const probeStart = Math.min(S.qProbe, p.capProbe * drvME / 7 * fac('probe')); S.qProbe -= probeStart; S.probe.push(probeStart);
+    // ---- planning: forecast, supply line, starts ----
+    S.fcst += (d - S.fcst) / (p.tFcst * 7);
+    const F = S.fcst;
+    // supply line in expected finished modules (nominal yields)
+    const r = { fab: yAll, post: yAll / p.yFab, emb: p.yEmb * ySmtFin, smt: ySmtFin, fin: p.yFin };
+    const SL = sum(S.fab) * r.fab + (sum(S.tr1) + S.qPost + sum(S.post)) * r.post
+      + (sum(S.tr2) + S.qEmb + sum(S.emb)) * r.emb + (sum(S.tr3) + S.qSmt + sum(S.smt)) * r.smt
+      + (sum(S.tr4) + S.qFin + sum(S.fin)) * r.fin;
+    const SLstar = F * (routeDays - 1);
+    const FGstar = F * p.ssWk * 7;
+    const desOut = Math.max(0, F + (FGstar - S.fg + S.backlog) / (p.tInv * 7) + p.beta * (SLstar - SL) / (p.tSl * 7));
+    const fabStart = Math.min(desOut / yAll, p.capFab * fetME / 7 * fac('fab'));
+    S.fab.push(fabStart);
+    // driver plan: usage = expected SMT starts
+    const u = F / ySmtFin;
+    const DSL = (sum(S.dfab) * yD + (sum(S.dtr1) + S.qProbe + sum(S.probe)) * p.yProbe * p.yBump
+      + (sum(S.dtr2) + S.qBump + sum(S.bump)) * p.yBump + sum(S.dtr3));
+    const desDrv = Math.max(0, u + (p.drvBankWk * 7 * u - S.drvBank) / (p.tInv * 7) + p.beta * (u * (drvRouteDays - 1) - DSL) / (p.tSl * 7));
+    const dfabStart = Math.min(desDrv / yD, p.capDfab * drvME / 7 * fac('dfab'));
+    S.dfab.push(dfabStart);
+    // caps order to the supplier
+    const cu = u * p.capsPerModule;
+    const capOrd = Math.max(0, cu + (p.capBankWk * 7 * cu - S.capStock) / (p.tInv * 7) + p.beta * (cu * (p.ctCapSup - 1) - sum(S.capsup)) / (p.tSl * 7));
+    S.capsup.push(capOrd);
+    // ---- weekly record ----
+    wk.demand += d; wk.ship += ship;
+    wk.fetStartsW += fabStart / fetME; wk.drvStartsW += dfabStart / drvME; wk.capOrders += capOrd;
+    if (t % 7 === 6) {
+      wk.fg = S.fg; wk.backlog = S.backlog; wk.drvBank = S.drvBank; wk.capStock = S.capStock;
+      wk.wip = {
+        fab: sum(S.fab), post: sum(S.tr1) + S.qPost + sum(S.post), emb: sum(S.tr2) + S.qEmb + sum(S.emb),
+        smt: sum(S.tr3) + S.qSmt + sum(S.smt), fin: sum(S.tr4) + S.qFin + sum(S.fin),
+        qPost: S.qPost, qEmb: S.qEmb, qSmt: S.qSmt, qFin: S.qFin,
+        drv: sum(S.dfab) + sum(S.dtr1) + S.qProbe + sum(S.probe) + sum(S.dtr2) + S.qBump + sum(S.bump) + sum(S.dtr3),
+        dfab: sum(S.dfab), probe: sum(S.dtr1) + S.qProbe + sum(S.probe), bump: sum(S.dtr2) + S.qBump + sum(S.bump) + sum(S.dtr3),
+        capsup: sum(S.capsup),
+      };
+    }
+  }
+  const base = {
+    fetWafersWk: fabS * 7 / fetME, drvWafersWk: dfabS * 7 / drvME, capsWk: capU0 * 7,
+    routeDays, drvRouteDays, fgStar: p.ssWk * p.demand, yAll, yD,
+    wip: { fab: fabS * p.ctFab, post: postS * (p.trIntl + p.ctPost), emb: embS * (p.trIntl + p.ctEmb), smt: smtS * (p.trIntl + p.ctSmt), fin: finS * (p.trIntl + p.ctFin),
+      dfab: dfabS * p.ctDfab, probe: probeS * (p.trLocal + p.ctProbe), bump: bumpS * (p.trLocal + p.ctBump) + smtS * p.trLocal },
+    drvBank: p.drvBankWk * 7 * smtS, capStock: p.capBankWk * 7 * capU0,
+    util: { fab: fabS * 7 / fetME / p.capFab, post: postS * 7 / fetME / p.capPost, emb: embS * 7 / p.capEmb, smt: smtS * 7 / p.capSmt, fin: finS * 7 / p.capFin,
+      dfab: dfabS * 7 / drvME / p.capDfab },
+  };
+  return { W, base, fill: sumFill / sumD, p };
+}
+
+
+const $ = s => document.querySelector(s);
+const k = v => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.round(v / 1000) + 'k');
+// slider spec: key, label, min, max, step, unit, src ('chart','mark','assumed'), tab, scale (display multiplier)
+const SPEC = [
+  ['dType', 'Disruption', 0, 0, 0, '', '', 'scn'],
+  ['dStart', 'Starts in week', 1, 40, 1, 'wk', 'assumed', 'scn'],
+  ['dDur', 'Lasts', 1, 16, 1, 'wk', 'assumed', 'scn'],
+  ['dSev', 'Severity, share lost', 10, 100, 5, '%', 'assumed', 'scn'],
+  ['demand', 'Customer demand', 10000, 100000, 1000, 'modules/wk', 'assumed', 'scn'],
+  ['stepPct', 'Demand step', -40, 60, 5, '%', 'assumed', 'scn'],
+  ['stepWk', 'Step in week', 1, 40, 1, 'wk', 'assumed', 'scn'],
+  ['noisePct', 'Weekly demand noise', 0, 20, 1, '%', 'assumed', 'scn'],
+  ['ctFab', 'FET wafer fab', 21, 70, 1, 'days', 'chart', 'ct'],
+  ['ctPost', 'FET post-processing', 14, 42, 1, 'days', 'chart', 'ct'],
+  ['ctEmb', 'Die embedding', 28, 56, 1, 'days', 'chart', 'ct'],
+  ['ctSmt', 'SMT assembly', 7, 35, 1, 'days', 'chart', 'ct'],
+  ['ctFin', 'Final test and pack', 7, 35, 1, 'days', 'chart', 'ct'],
+  ['ctDfab', 'Driver wafer fab', 21, 70, 1, 'days', 'chart', 'ct'],
+  ['ctProbe', 'Driver probe', 2, 21, 1, 'days', 'assumed', 'ct'],
+  ['ctBump', 'Driver bump', 3, 28, 1, 'days', 'assumed', 'ct'],
+  ['trIntl', 'Shipping between countries', 1, 14, 1, 'days', 'assumed', 'ct'],
+  ['trLocal', 'Shipping between nearby sites', 1, 7, 1, 'days', 'assumed', 'ct'],
+  ['ctCapSup', 'Capacitor lead time', 14, 112, 7, 'days', 'assumed', 'ct'],
+  ['yFab', 'FET fab line yield', .8, 1, .01, '%', 'assumed', 'y'],
+  ['yPost', 'Post-processing yield incl. wafer probe', .7, 1, .01, '%', 'assumed', 'y'],
+  ['yEmb', 'Die embedding yield', .7, 1, .01, '%', 'assumed', 'y'],
+  ['ySmt', 'SMT assembly yield', .8, 1, .01, '%', 'assumed', 'y'],
+  ['yFin', 'Final test yield', .8, 1, .01, '%', 'assumed', 'y'],
+  ['yDfab', 'Driver fab line yield', .8, 1, .01, '%', 'assumed', 'y'],
+  ['yProbe', 'Driver probe yield', .7, 1, .01, '%', 'assumed', 'y'],
+  ['yBump', 'Driver bump yield', .8, 1, .01, '%', 'assumed', 'y'],
+  ['capFab', 'FET wafer fab', 10, 100, 1, 'wafers/wk', 'assumed', 'cap'],
+  ['capPost', 'Post-processing', 10, 100, 1, 'wafers/wk', 'assumed', 'cap'],
+  ['capEmb', 'Die embedding', 20000, 150000, 1000, 'sites/wk', 'assumed', 'cap'],
+  ['capSmt', 'SMT assembly', 20000, 150000, 1000, 'modules/wk', 'assumed', 'cap'],
+  ['capFin', 'Final test', 20000, 150000, 1000, 'modules/wk', 'assumed', 'cap'],
+  ['capDfab', 'Driver fab', 4, 40, 1, 'wafers/wk', 'assumed', 'cap'],
+  ['capProbe', 'Driver probe', 4, 40, 1, 'wafers/wk', 'assumed', 'cap'],
+  ['capBump', 'Driver bump', 4, 40, 1, 'wafers/wk', 'assumed', 'cap'],
+  ['ssWk', 'Finished goods target', 0, 8, .5, 'wk', 'assumed', 'pol'],
+  ['drvBankWk', 'Driver die bank at SMT', 0, 6, .5, 'wk', 'assumed', 'pol'],
+  ['capBankWk', 'Capacitor stock at SMT', 0, 8, .5, 'wk', 'assumed', 'pol'],
+  ['tFcst', 'Forecast smoothing time', 1, 13, 1, 'wk', 'assumed', 'pol'],
+  ['tInv', 'Inventory adjustment time', 1, 13, 1, 'wk', 'assumed', 'pol'],
+  ['tSl', 'Supply line adjustment time', 1, 13, 1, 'wk', 'assumed', 'pol'],
+  ['beta', 'Supply line weight', 0, 1, .05, '', 'assumed', 'pol'],
+  ['fetDiePerWafer', 'FET gross die per wafer', 2000, 16000, 500, 'die', 'assumed', 'pol'],
+  ['drvDiePerWafer', 'Driver gross die per wafer', 2000, 16000, 500, 'die', 'assumed', 'pol'],
+  ['capsPerModule', 'Capacitors per module', 8, 20, 1, 'caps', 'mark', 'pol'],
+];
+const TABS = [['scn', 'Scenario'], ['ct', 'Cycle times'], ['y', 'Yields'], ['cap', 'Capacity'], ['pol', 'Policy']];
+const DTYPES = [['none', 'No disruption'], ['fab', 'FET fab capacity loss'], ['post', 'Post-processing capacity loss'], ['postY', 'Post-processing yield excursion'],
+  ['emb', 'Die embedding outage'], ['smt', 'SMT capacity loss'], ['fin', 'Final test capacity loss'], ['dfab', 'Driver fab outage'],
+  ['probe', 'Driver probe outage'], ['bump', 'Driver bump outage'], ['caps', 'Capacitor supplier allocation'], ['dip', 'Customer demand dip']];
+const PRESETS = [
+  ['Steady state', { dType: 'none', stepPct: 0, noisePct: 0 }],
+  ['Demand ramp +20%', { dType: 'none', stepPct: 20, stepWk: 6, noisePct: 0 }],
+  ['Embedding outage', { dType: 'emb', dStart: 8, dDur: 4, dSev: 100, stepPct: 0, noisePct: 0 }],
+  ['Post-process yield drop', { dType: 'postY', dStart: 8, dDur: 4, dSev: 35, stepPct: 0, noisePct: 0 }],
+  ['Driver fab outage', { dType: 'dfab', dStart: 8, dDur: 3, dSev: 100, stepPct: 0, noisePct: 0 }],
+  ['Capacitor allocation', { dType: 'caps', dStart: 8, dDur: 10, dSev: 60, stepPct: 0, noisePct: 0 }],
+  ['Demand dip, bullwhip', { dType: 'dip', dStart: 8, dDur: 8, dSev: 30, stepPct: 0, noisePct: 0 }],
+  ['Noisy demand', { dType: 'none', stepPct: 0, noisePct: 10 }],
+];
+let P = { ...DEF, ...PRESETS[2][1] };
+try { const s = JSON.parse(localStorage.getItem('module-sd-v1') || 'null'); if (s) P = { ...P, ...s }; } catch (e) {}
+const isPct = sp => sp[5] === '%' && sp[7] === 'y';
+const fmtVal = (sp, v) => {
+  if (sp[0] === 'beta') return v.toFixed(2);
+  if (isPct(sp)) return Math.round(v * 100) + '%';
+  if (sp[0] === 'stepPct') return (v > 0 ? '+' : '') + v + '%';
+  const n = v >= 10000 ? v.toLocaleString('en-US') : String(+v.toFixed(1));
+  return n + (sp[5] && sp[5] !== '%' ? ' ' + sp[5] : sp[5]);
+};
+const srcTag = s => s === 'chart' ? '<span class="src">example</span>' : s === 'mark' ? '<span class="src m">assumed</span>' : s ? '<span class="src m">assumed</span>' : '';
+
+// ---- controls ----
+$('#tabs').innerHTML = TABS.map(([id, n], i) => `<button role="tab" id="tab-${id}" aria-controls="pane-${id}" aria-selected="${i === 0}">${n}</button>`).join('');
+$('#panes').innerHTML = TABS.map(([id], i) => {
+  let h = '';
+  if (id === 'scn') h += '<div class="presets" id="presets">' + PRESETS.map(([n], j) => `<button type="button" data-p="${j}">${n}</button>`).join('') + '</div>';
+  if (id === 'cap') h += '<div class="sub" style="padding:0;font-size:13px">Weekly starts each site can take. Fabs and wafer steps in wafers, the rest in units.</div>';
+  for (const sp of SPEC.filter(s => s[7] === id)) {
+    if (sp[0] === 'dType') { h += `<div class="row"><label for="in-dType">Disruption</label><select id="in-dType" style="grid-column:1/-1">${DTYPES.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></div>`; continue; }
+    if (sp[0] === 'demand') h += '<div class="grp">Demand</div>';
+    if (sp[0] === 'ctDfab') h += '<div class="grp">Driver lane and parts</div>';
+    if (sp[0] === 'yDfab') h += '<div class="grp">Driver lane</div>';
+    if (sp[0] === 'capDfab') h += '<div class="grp">Driver lane</div>';
+    if (sp[0] === 'tFcst') h += '<div class="grp">Planner policy</div>';
+    if (sp[0] === 'fetDiePerWafer') h += '<div class="grp">Units</div>';
+    h += `<div class="row"><label for="in-${sp[0]}">${sp[1]}${srcTag(sp[6])}</label><output id="out-${sp[0]}"></output><input type="range" id="in-${sp[0]}" min="${sp[2]}" max="${sp[3]}" step="${sp[4]}"></div>`;
+  }
+  if (id === 'scn') h += '<div class="btns"><button class="btn" type="button" id="reset">Reset all inputs</button></div>';
+  return `<div class="pane" role="tabpanel" id="pane-${id}" aria-labelledby="tab-${id}" ${i ? 'hidden' : ''}>${h}</div>`;
+}).join('');
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  for (const x of document.querySelectorAll('#tabs button')) x.setAttribute('aria-selected', x === b);
+  for (const p of document.querySelectorAll('.pane')) p.hidden = p.id !== b.getAttribute('aria-controls');
+});
+const syncInputs = () => {
+  for (const sp of SPEC) {
+    const el = $('#in-' + sp[0]); el.value = P[sp[0]];
+    const o = $('#out-' + sp[0]); if (o) o.textContent = fmtVal(sp, +P[sp[0]]);
+  }
+  const pi = PRESETS.findIndex(([, v]) => Object.entries(v).every(([kk, vv]) => P[kk] === vv) && (v.dType !== 'none' || P.dType === 'none'));
+  for (const b of document.querySelectorAll('#presets button')) b.setAttribute('aria-pressed', +b.dataset.p === pi);
+};
+$('#panes').addEventListener('input', e => {
+  const id = e.target.id.replace('in-', ''); if (!(id in DEF)) return;
+  P[id] = id === 'dType' ? e.target.value : +e.target.value;
+  update();
+});
+$('#presets').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; P = { ...P, ...PRESETS[+b.dataset.p][1] }; update(); });
+$('#reset').addEventListener('click', () => { P = { ...DEF, ...PRESETS[2][1] }; update(); });
+
+// ---- chart helper ----
+function ticks(lo, hi, n) {
+  const span = hi - lo || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(6)); return { out, lo: Math.min(lo, out[0]), hi: Math.max(hi, out[out.length - 1]) };
+}
+const charts = [];
+function chart(id, cfg) {
+  const box = $(id), s = box.querySelector('svg'), tip = box.querySelector('.tip');
+  const c = { box, s, tip, cfg, hover: null };
+  const draw = () => {
+    const { series, fmt, stack } = c.cfg; const W = s.clientWidth, H = s.clientHeight; if (!W) return;
+    const narrow = W < 520, L = 44, R = narrow ? 10 : 96, T = 10, B = 26, n = series[0].v.length;
+    let vals = series.map(x => x.v);
+    if (stack) { const emb = new Array(n).fill(0); vals = series.map(x => x.v.map((v, i) => (emb[i] += v))); }
+    let lo = Math.min(0, ...vals.flat()), hi = Math.max(...vals.flat()) * 1.05;
+    if (c.cfg.yMin != null) lo = Math.min(lo, c.cfg.yMin);
+    const tk = ticks(lo, hi, narrow ? 4 : 5); lo = tk.lo; hi = tk.hi;
+    const x = i => L + i / (n - 1) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    c.x = x; c.L = L; c.R = R; c.W = W; c.n = n;
+    let g = tk.out.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)" stroke-width="${v === 0 ? 1.5 : 1}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join('');
+    for (let w = 0; w < n; w += narrow ? 26 : 13) g += `<text x="${x(w)}" y="${H - 6}" text-anchor="middle">${w === 0 ? 'Week 1' : 'Wk ' + (w + 1)}</text>`;
+    const ends = [];
+    series.forEach((se, si) => {
+      const v = vals[si];
+      const pts = v.map((vv, i) => `${x(i).toFixed(1)},${y(vv).toFixed(1)}`).join(' ');
+      if (se.area) {
+        const base = stack && si ? vals[si - 1].map((vv, i) => `${x(i).toFixed(1)},${y(vv).toFixed(1)}`).reverse().join(' ') : `${x(n - 1)},${y(0)} ${x(0)},${y(0)}`;
+        g += `<polygon points="${pts} ${base}" fill="${se.c}" fill-opacity="${se.op ?? 1}" stroke="var(--panel)" stroke-width="${stack ? 1.5 : 0}"/>`;
+      }
+      if (!se.area || se.line) g += `<polyline points="${pts}" fill="none" stroke="${se.c}" stroke-width="${se.w || 2}" ${se.dash ? 'stroke-dasharray="5 4"' : ''} stroke-linejoin="round"/>`;
+      if (!narrow && se.label !== false) { const yv = stack ? (vals[si][n - 1] + (si ? vals[si - 1][n - 1] : 0)) / 2 : v[n - 1]; ends.push({ y: y(yv), t: se.short || se.name }); }
+    });
+    ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+    g += ends.map(e => `<text x="${W - R + 6}" y="${e.y + 4}" style="fill:var(--ink)">${e.t}</text>`).join('');
+    g += `<line class="mk" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3"/><line class="hv" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>`;
+    g += `<rect x="${L}" y="0" width="${Math.max(0, W - L - R)}" height="${H}" fill="transparent" class="hit"/>`;
+    s.innerHTML = g; marker(c);
+  };
+  c.draw = draw;
+  const ro = new ResizeObserver(draw); ro.observe(s);
+  s.addEventListener('pointermove', e => {
+    if (!c.x) return; const r = s.getBoundingClientRect(); const px = e.clientX - r.left;
+    const i = Math.max(0, Math.min(c.n - 1, Math.round((px - c.L) / (c.W - c.L - c.R) * (c.n - 1))));
+    const hv = s.querySelector('.hv'); hv.setAttribute('x1', c.x(i)); hv.setAttribute('x2', c.x(i)); hv.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<b>Week ${i + 1}</b><br>` + c.cfg.series.slice().reverse().filter(x => x.tip !== false).map(se => `<i style="background:${se.c}"></i>${se.name}: <b>${c.cfg.tipFmt(se.v[i], se)}</b>`).join('<br>');
+    tip.style.display = 'block';
+    const tw = tip.offsetWidth; tip.style.left = Math.min(Math.max(0, px + 14), r.width - tw) + 'px'; tip.style.top = '8px';
+    if (px + 14 + tw > r.width) tip.style.left = Math.max(0, px - tw - 14) + 'px';
+  });
+  s.addEventListener('pointerleave', () => { tip.style.display = 'none'; const hv = s.querySelector('.hv'); if (hv) hv.setAttribute('visibility', 'hidden'); });
+  charts.push(c); return c;
+}
+function marker(c) { const m = c.s.querySelector('.mk'); if (m && c.x) { const xx = c.x(+$('#wk').value); m.setAttribute('x1', xx); m.setAttribute('x2', xx); } }
+const legend = (id, series) => { $(id).innerHTML = series.map(se => `<span><i class="${se.dash ? 'dash' : se.area ? 'blk' : ''}" style="background:${se.c}"></i>${se.name}</span>`).join(''); };
+
+// ---- run and render ----
+let R = null, R0 = null;
+const c1 = chart('#f1', { fmt: v => Math.round(v / 1000), tipFmt: v => k(Math.abs(v)), series: [] });
+const c2 = chart('#f2', { fmt: v => Math.round(v / 1000), tipFmt: v => k(v), stack: true, series: [] });
+const c3 = chart('#f3', { fmt: v => v + '%', tipFmt: v => Math.round(v) + '%', yMin: 0, series: [] });
+const LIM = [['flow', 'Flowing, strips set the pace', 'var(--rule)'], ['cap', 'At SMT line capacity', 'var(--c1)'], ['drv', 'Waiting for driver die', 'var(--c2)'], ['caps', 'Waiting for capacitors', 'var(--c4)']];
+legend('#lg4', LIM.map(([, n, c]) => ({ name: n, c, area: 1 })));
+
+function kpis() {
+  const W = R.W, wd = P.demand * (1 + Math.max(0, P.stepPct) / 100);
+  const peak = Math.max(...W.map(w => w.backlog)), peakI = W.findIndex(w => w.backlog === peak);
+  let clear = -1; for (let i = W.length - 1; i >= 0; i--) if (W[i].backlog > 0.005 * P.demand) { clear = i + 1; break; }
+  const st = W.map(w => w.fetStartsW / R.base.fetWafersWk * 100);
+  const hiS = Math.max(...st), loS = Math.min(...st);
+  const minFG = Math.min(...W.map(w => w.fg));
+  const wipWk = (Object.values(R.base.wip).slice(0, 5).reduce((a, b) => a + b, 0)) / P.demand;
+  const short = peak > 0.005 * P.demand;
+  const cards = [
+    ['Orders filled from stock', (R.fill * 100).toFixed(1) + '%', 'Without the disruption: ' + (R0.fill * 100).toFixed(1) + '%', R.fill < .995],
+    ['Peak backlog at the board builder', short ? k(peak) : 'None', short ? `${(peak / P.demand).toFixed(1)} weeks of demand, week ${peakI + 1}` : `Finished goods low point ${k(minFG)}`, short],
+    ['Back to full service', short ? (clear >= W.length ? 'Not in 78 wk' : 'Week ' + (clear + 1)) : 'Never short', short ? 'Backlog cleared' : `${P.ssWk} weeks of safety stock held`, short],
+    ['Peak FET wafer starts', `${hiS >= 100 ? '+' : ''}${Math.round(hiS - 100)}%`, `Low point ${Math.round(loS - 100)}%, against ${R.base.fetWafersWk.toFixed(1)} wafers a week`, hiS - loS > 40],
+    ['WIP on the FET route', k(wipWk * P.demand), `${wipWk.toFixed(0)} weeks of demand, counting die later lost to yield`, false],
+  ];
+  $('#kpis').innerHTML = cards.map(([l, v, d, b]) => `<div class="kpi${b ? ' bad' : ''}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('');
+  // headline
+  const dn = { fab: 'FET fab', post: 'post-processing', emb: 'die embedding', smt: 'SMT assembly', fin: 'final test', dfab: 'driver fab', probe: 'driver probe', bump: 'driver bump' }[P.dType];
+  const dur = `${P.dDur}-week`;
+  let ev = '';
+  if (dn) ev = P.dSev >= 100 ? `A ${dur} ${dn} outage` : `Losing ${P.dSev}% of ${dn} capacity for ${P.dDur} weeks`;
+  if (P.dType === 'postY') ev = `A post-processing yield drop to ${Math.round(P.yPost * (1 - P.dSev / 100) * 100)}% for ${P.dDur} weeks`;
+  if (P.dType === 'caps') ev = `The capacitor supplier cutting deliveries ${P.dSev}% for ${P.dDur} weeks`;
+  if (P.dType === 'dip') ev = `A ${dur} ${P.dSev}% customer demand dip`;
+  if (P.stepPct) ev = (ev ? ev + ' plus a' : 'A') + ` ${P.stepPct > 0 ? '+' : ''}${P.stepPct}% customer demand step in week ${P.stepWk}`;
+  if (P.noisePct && !ev) ev = `With ${P.noisePct}% weekly demand noise, the route`;
+  let h;
+  if (!ev) h = `At ${k(P.demand)} modules a week, the route holds ${wipWk.toFixed(0)} weeks of work in process and ships every order`;
+  else if (short) h = `${ev} leaves the board builder ${k(peak)} modules short at the peak` + (clear >= W.length ? ' and the backlog never clears' : ` and service recovers in week ${clear + 1}`);
+  else h = `${ev}${P.noisePct && ev.endsWith('route') ? '' : ''} ${ev.endsWith('route') ? 'ships every order' : 'is absorbed by stock'}; finished goods bottom out at ${k(minFG)}`;
+  $('#headline').textContent = h;
+}
+
+function render() {
+  const W = R.W, d = W.map(w => w.demand), sh = W.map(w => w.ship);
+  const s1 = [
+    { name: 'Finished goods', short: 'Finished goods', v: W.map(w => w.fg), c: 'var(--muted)', area: 1, op: .28 },
+    { name: 'Backlog', short: 'Backlog', v: W.map(w => -w.backlog), c: 'var(--c3)', area: 1, op: .55 },
+    { name: 'Shipments, no disruption', short: 'Baseline', v: R0.W.map(w => w.ship), c: 'var(--muted)', w: 1.25, label: false },
+    { name: 'Customer demand', short: 'Demand', v: d, c: 'var(--ink)', dash: 1, w: 1.5 },
+    { name: 'Shipments', short: 'Shipments', v: sh, c: 'var(--c1)', w: 2.5 },
+  ];
+  c1.cfg.series = s1; legend('#lg1', s1); c1.draw();
+  const b = R.base.wip;
+  const s2 = [
+    { name: 'Wafer fab', v: W.map(w => w.wip.fab), c: 'var(--s1)', area: 1 },
+    { name: 'Post-process', v: W.map(w => w.wip.post), c: 'var(--s2)', area: 1 },
+    { name: 'Embedding', v: W.map(w => w.wip.emb), c: 'var(--s3)', area: 1 },
+    { name: 'SMT', v: W.map(w => w.wip.smt), c: 'var(--s4)', area: 1 },
+    { name: 'Test', v: W.map(w => w.wip.fin), c: 'var(--s5)', area: 1 },
+  ];
+  c2.cfg.series = s2; legend('#lg2', s2); c2.draw();
+  const dd = P.demand, pct = (v, base) => v / base * 100;
+  const s3 = [
+    { name: 'Capacitor orders', short: 'Cap orders', v: W.map(w => pct(w.capOrders, R.base.capsWk)), c: 'var(--c4)', w: 1.5 },
+    { name: 'Driver wafer starts', short: 'Driver starts', v: W.map(w => pct(w.drvStartsW, R.base.drvWafersWk)), c: 'var(--c2)', w: 2 },
+    { name: 'FET wafer starts', short: 'FET starts', v: W.map(w => pct(w.fetStartsW, R.base.fetWafersWk)), c: 'var(--c1)', w: 2.5 },
+    { name: 'Customer demand', short: 'Demand', v: d.map(v => pct(v, dd)), c: 'var(--ink)', dash: 1, w: 1.5 },
+  ];
+  c3.cfg.series = s3; legend('#lg3', s3); c3.draw();
+  // limiter strip
+  const tot = { flow: 0, cap: 0, drv: 0, caps: 0 };
+  $('#strip').innerHTML = W.map(w => {
+    let best = 'flow'; for (const kk of ['cap', 'drv', 'caps']) if (w.lim[kk] > (best === 'flow' ? 0 : w.lim[best])) best = kk;
+    for (const kk in tot) tot[kk] += w.lim[kk];
+    const L = LIM.find(l => l[0] === best); return `<span style="background:${L[2]}" title="Week ${w.wk + 1}: ${L[1]}"></span>`;
+  }).join('');
+  const days = W.length * 7;
+  const parts = LIM.slice(1).filter(l => tot[l[0]]).map(l => `${l[1].replace('At ', 'at ').replace('Waiting', 'waiting')} on ${tot[l[0]]} days`);
+  $('#limtext').textContent = parts.length ? `SMT starts were held back ${parts.join(', ')}, out of ${days}.` : `SMT never waited on capacity, drivers or capacitors in ${days} days. Strip arrivals from embedding set the pace.`;
+  $('#axend').textContent = 'Week ' + W.length;
+  kpis(); diagram(); eqs(); assume();
+}
+
+// ---- stock and flow diagram ----
+const BW = 150, BH = 122;
+const NODES = {
+  fab: { x: 50, y: 175, t: 'FET wafer fab', site: 'own fab · region A', ct: () => `${P.ctFab} days`, own: 1, util: 'fab' },
+  post: { x: 235, y: 175, t: 'FET post-processing', site: 'subcon · region B', ct: () => `${P.ctPost} days`, util: 'post' },
+  emb: { x: 420, y: 175, t: 'Die embedding', site: 'subcon · region C', ct: () => `${P.ctEmb} days`, util: 'emb' },
+  smt: { x: 605, y: 175, t: 'SMT assembly', site: 'subcon · region D', ct: () => `${P.ctSmt} days`, util: 'smt' },
+  fin: { x: 790, y: 175, t: 'Final test, pack', site: 'own site · region E', ct: () => `${P.ctFin} days`, own: 1, util: 'fin' },
+  fg: { x: 975, y: 175, t: 'Finished goods', site: 'own site · region E', ct: () => `target ${P.ssWk} wk`, own: 1 },
+  dfab: { x: 50, y: 390, t: 'Driver wafer fab', site: 'foundry · region D', ct: () => `${P.ctDfab} days`, util: 'dfab' },
+  probe: { x: 235, y: 390, t: 'Driver probe', site: 'subcon · region D', ct: () => `${P.ctProbe} days, assumed` },
+  bump: { x: 420, y: 390, t: 'Driver bump', site: 'subcon · region D', ct: () => `${P.ctBump} days, assumed` },
+  bank: { x: 605, y: 390, t: 'Driver die bank', site: 'at SMT', ct: () => `target ${P.drvBankWk} wk` },
+  caps: { x: 605, y: 8, t: 'Capacitors', site: 'supplier · region A', ct: () => `${P.capsPerModule} per module` },
+  board: { x: 975, y: 390, t: 'Board builder', site: 'boards of 120', ct: () => '' },
+};
+function diagram() {
+  const w = +$('#wk').value, Wk = R.W[w], b = R.base;
+  $('#wkout').textContent = `Week ${w + 1} of ${R.W.length}`;
+  const val = {
+    fab: [Wk.wip.fab, b.wip.fab], post: [Wk.wip.post, b.wip.post], emb: [Wk.wip.emb, b.wip.emb], smt: [Wk.wip.smt, b.wip.smt], fin: [Wk.wip.fin, b.wip.fin],
+    fg: [Wk.fg, b.fgStar], dfab: [Wk.wip.dfab, b.wip.dfab], probe: [Wk.wip.probe, b.wip.probe], bump: [Wk.wip.bump, b.wip.bump], bank: [Wk.drvBank, b.drvBank],
+    caps: [Wk.capStock, b.capStock],
+  };
+  const limW = ['cap', 'drv', 'caps'].reduce((a, kk) => Wk.lim[kk] > (Wk.lim[a] || 0) ? kk : a, 'flow');
+  let g = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker>
+  <marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--c3)"/></marker></defs>`;
+  g += `<rect width="1200" height="610" fill="var(--panel)"/>`;
+  g += `<text x="50" y="152" style="font-weight:600;fill:var(--c1)">FET die, four per module</text><text x="50" y="170">FET fab starts ${Wk.fetStartsW.toFixed(1)} wafers/wk</text><text x="50" y="367" style="font-weight:600;fill:var(--c2)">Driver die, one per module</text><text x="50" y="385">Driver fab starts ${Wk.drvStartsW.toFixed(1)} wafers/wk</text>`;
+  // supply line bracket
+  g += `<path d="M240 160 H940" stroke="var(--muted)" stroke-dasharray="3 3" fill="none"/><text x="940" y="155" text-anchor="end">Supply line the planner counts, weight ${P.beta.toFixed(2)}</text>`;
+  const pipe = (x1, y1, x2, y2, lab, col) => `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${col || 'var(--ink)'}" stroke-width="3" fill="none" marker-end="url(#ar)"/>` + (lab ? `<text x="${(x1 + x2) / 2}" y="${y1 - 8}" text-anchor="middle">${lab}</text>` : '');
+  const valve = (x, y) => `<path d="M${x - 7} ${y - 8} L${x + 7} ${y + 8} L${x + 7} ${y - 8} L${x - 7} ${y + 8} Z" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.5"/>`;
+  const cloud = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="var(--bg)" stroke="var(--muted)"/>`;
+  const my = 175 + BH / 2, dy = 390 + BH / 2;
+  // FET lane pipes
+  g += cloud(14, my) + pipe(23, my, 48, my) + valve(36, my);
+  for (const [a, c] of [['fab', 'post'], ['post', 'emb'], ['emb', 'smt'], ['smt', 'fin'], ['fin', 'fg']]) g += pipe(NODES[a].x + BW, my, NODES[c].x - 2, my);
+  g += cloud(14, dy) + pipe(23, dy, 48, dy) + valve(36, dy);
+  for (const [a, c] of [['dfab', 'probe'], ['probe', 'bump'], ['bump', 'bank']]) g += pipe(NODES[a].x + BW, dy, NODES[c].x - 2, dy);
+  g += pipe(680, 390, 680, 175 + BH + 3);
+  g += cloud(560, 69) + pipe(569, 69, 603, 69) + valve(586, 69);
+  g += pipe(680, 8 + BH, 680, 173);
+  g += pipe(1050, 175 + BH, 1050, 388);
+  // labels for flow rates
+    g += `<text x="1058" y="${(175 + BH + 388) / 2 + 4}">${k(Wk.ship)}/wk</text>`;
+  g += `<text x="764" y="64">${k(Wk.capOrders)} caps/wk ordered</text><text x="764" y="82">by SMT, ${P.ctCapSup}-day lead time</text>`;
+  // planning loop
+  g += `<circle cx="560" cy="568" r="12" fill="var(--panel)" stroke="var(--c3)" stroke-width="1.5"/><text x="580" y="573" style="fill:var(--ink);font-weight:600">Central wafer start planning</text>`;
+  g += `<path d="M1125 236 H1170 V568 H785" stroke="var(--c3)" stroke-dasharray="5 4" fill="none" stroke-width="1.5" marker-end="url(#ai)"/>`;
+  g += `<path d="M548 568 H36 V${dy + 10}" stroke="var(--c3)" stroke-dasharray="5 4" fill="none" stroke-width="1.5" marker-end="url(#ai)"/>`;
+  g += `<path d="M36 ${dy - 10} V${my + 40} M36 ${my + 40} V${my + 10}" stroke="var(--c3)" stroke-dasharray="5 4" fill="none" stroke-width="1.5" marker-end="url(#ai)"/>`;
+  g += `<text x="1160" y="560" text-anchor="end" style="fill:var(--c3);font-weight:600">B1 finished goods and backlog</text><text x="60" y="560" style="fill:var(--c3);font-weight:600">B2 supply line correction</text>`;
+  // boxes
+  for (const [id, n] of Object.entries(NODES)) {
+    const v = val[id]; const hot = id === 'smt' && limW !== 'flow';
+    g += `<g transform="translate(${n.x},${n.y})">`;
+    g += `<rect width="${BW}" height="${BH}" fill="${n.own ? 'var(--cream)' : 'var(--panel)'}" stroke="${hot ? 'var(--c1)' : 'var(--ink)'}" stroke-width="${hot ? 3 : 1.2}"/>`;
+    g += `<rect width="${BW}" height="26" fill="var(--head)"/><text x="9" y="18" style="fill:#fff;font-weight:600;font-size:13px">${n.t}</text>`;
+    g += `<text x="9" y="44" style="fill:var(--ink)">${n.site}</text><text x="9" y="61">${n.ct()}${n.util && R.base.util[n.util] ? ' · ' + Math.round(R.base.util[n.util] * 100) + '% load' : ''}</text>`;
+    if (id === 'board') {
+      g += `<text x="9" y="88" style="fill:var(--ink);font:600 20px 'Inter Tight',sans-serif">${k(Wk.ship)}</text><text x="68" y="88">shipped/wk</text>`;
+      g += `<text x="9" y="108" style="fill:${Wk.backlog > 1 ? 'var(--c3)' : 'var(--muted)'}">${Wk.backlog > 1 ? 'Backlog ' + k(Wk.backlog) : 'No backlog'} · ${Math.round(Wk.ship / 120)} boards</text>`;
+    } else if (v) {
+      const r = v[1] ? v[0] / v[1] : 0, bw = BW - 18, fillW = Math.min(1, r / 1.5) * bw, col = r < .5 ? 'var(--c3)' : r > 1.5 ? 'var(--c3)' : id === 'caps' ? 'var(--c4)' : (id === 'dfab' || id === 'probe' || id === 'bump' || id === 'bank') ? 'var(--c2)' : 'var(--c1)';
+      const yy = 88;
+      g += `<text x="9" y="${yy}" style="fill:var(--ink);font:600 20px 'Inter Tight',sans-serif">${k(v[0])}</text><text x="${BW - 9}" y="${yy}" text-anchor="end">${Math.round(r * 100)}%</text>`;
+      g += `<rect x="9" y="${yy + 8}" width="${bw}" height="9" fill="var(--bg)"/><rect x="9" y="${yy + 8}" width="${fillW}" height="9" fill="${col}"/><line x1="${9 + bw / 1.5}" x2="${9 + bw / 1.5}" y1="${yy + 5}" y2="${yy + 20}" stroke="var(--ink)" stroke-width="1.5"/>`;
+    }
+    g += '</g>';
+  }
+  if (limW !== 'flow') g += `<text x="680" y="${175 + BH + 18}" text-anchor="middle" style="fill:var(--c1);font-weight:600">${LIM.find(l => l[0] === limW)[1]}</text>`;
+  $('#sfd').innerHTML = g;
+  for (const c of charts) marker(c);
+}
+
+// ---- assumptions table ----
+function assume() {
+  const rows = [
+    ['Cycle times, FET lane', `${P.ctFab} / ${P.ctPost} / ${P.ctEmb} / ${P.ctSmt} / ${P.ctFin} days`, 'Illustrative: 6 wk fab, 4 wk post-processing, 6 wk embedding, 3 wk SMT, 2 wk test plus 1 wk pack.'],
+    ['Route shape', 'Two die lanes and a capacitor supplier meet at SMT', 'Illustrative. FET strips, a driver die and a full capacitor set must all be on hand for a module to start.'],
+    ['Capacitors per module', `${P.capsPerModule}`, 'Assumed. A dedicated supplier ships them on a long lead time.'],
+    ['Shipping between countries', `${P.trIntl} days per handoff`, 'Assumed. Sized so the FET route totals about 25 weeks (now ' + (R.base.routeDays / 7).toFixed(1) + ' wk).'],
+    ['Driver probe and bump', `${P.ctProbe} and ${P.ctBump} days`, 'Assumed, typical for these steps.'],
+    ['Yields', `FET route ${(R.base.yAll * 100).toFixed(0)}%, driver route ${(R.base.yD * 100).toFixed(0)}%`, 'Assumed, typical for each step type. Embedding yield matters most because one bad site scraps four FET die.'],
+    ['Demand', `${k(P.demand)} modules a week, ${Math.round(P.demand / 120)} boards`, 'Assumed. Boards carry 120 modules each.'],
+    ['Capacity', `Loads at steady state: FET fab ${Math.round(R.base.util.fab * 100)}%, embedding ${Math.round(R.base.util.emb * 100)}%, SMT ${Math.round(R.base.util.smt * 100)}%, test ${Math.round(R.base.util.fin * 100)}%`, 'Assumed, with 15 to 30% headroom at each site.'],
+    ['Die per wafer', `${P.fetDiePerWafer.toLocaleString('en-US')} FET, ${P.drvDiePerWafer.toLocaleString('en-US')} driver`, 'Assumed for 8-inch wafers and a small power module. Only changes the wafer counts, not the dynamics.'],
+    ['Planning policy', `${P.ssWk} wk finished goods, ${P.drvBankWk} wk driver bank, ${P.capBankWk} wk capacitors, supply line weight ${P.beta}`, 'Assumed. Standard anchoring-and-adjustment ordering; replace with the planner’s actual MRP rules.'],
+  ];
+  $('#assume').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+}
+
+// ---- equation listing ----
+function eqs() {
+  const p = P, L = [];
+  const e = (n, f, u) => L.push(`${n} = ${f}\n\t~ ${u}\n\t~ |`);
+  L.push('{UTF-8} Generic module route. TIME STEP = 1 day. INITIAL TIME = 0. FINAL TIME = ' + p.horizonWk * 7 + '.\n');
+  e('demand', `${(p.demand / 7).toFixed(1)} * (1 + STEP(${p.stepPct / 100}, ${p.stepWk * 7}))`, 'modules/day');
+  e('demand forecast', `SMOOTH(demand, ${p.tFcst * 7})`, 'modules/day');
+  e('finished goods', 'INTEG(test completions - shipments, desired FG)', 'modules');
+  e('backlog', 'INTEG(demand - shipments, 0)', 'modules');
+  e('shipments', 'MIN(finished goods / TIME STEP, backlog / TIME STEP + demand)', 'modules/day');
+  e('desired FG', `demand forecast * ${p.ssWk * 7}`, 'modules');
+  e('supply line', 'sum of FET WIP at each site * remaining nominal yield', 'modules');
+  e('desired supply line', `demand forecast * ${R.base.routeDays - 1}`, 'modules');
+  e('desired output', `MAX(0, demand forecast + (desired FG - finished goods + backlog) / ${p.tInv * 7} + ${p.beta} * (desired supply line - supply line) / ${p.tSl * 7})`, 'modules/day');
+  e('FET starts', `MIN(desired output / ${R.base.yAll.toFixed(4)}, ${(p.capFab * p.fetDiePerWafer / 4 / 7).toFixed(0)} * capacity factor fab)`, 'module sets/day');
+  const steps = [['Wafer fab WIP', 'FET starts', 'fab completions', p.ctFab, p.yFab], ['Post-process WIP', 'post starts', 'post completions', p.ctPost, p.yPost], ['Embedding WIP', 'embed starts', 'embed completions', p.ctEmb, p.yEmb], ['SMT WIP', 'SMT starts', 'SMT completions', p.ctSmt, p.ySmt], ['Test WIP', 'test starts', 'test completions', p.ctFin, p.yFin]];
+  for (const [s, i, o, ct, y] of steps) { e(s, `INTEG(${i} - ${o} / ${y}, ${i} * ${ct})`, 'module sets'); e(o, `DELAY FIXED(${i}, ${ct}, ${i}) * ${y}`, 'module sets/day'); }
+  e('post queue', `INTEG(DELAY FIXED(fab completions, ${p.trIntl}, fab completions) - post starts, 0)`, 'module sets');
+  e('post starts', `MIN(post queue / TIME STEP, ${(p.capPost * p.fetDiePerWafer / 4 / 7).toFixed(0)})`, 'module sets/day');
+  e('embed starts', `MIN(embed queue / TIME STEP, ${(p.capEmb / 7).toFixed(0)})`, 'module sites/day');
+  e('SMT starts', `MIN(strip queue, driver die bank, capacitor stock / ${p.capsPerModule}, ${(p.capSmt / 7).toFixed(0)}) / TIME STEP`, 'modules/day');
+  e('test starts', `MIN(test queue / TIME STEP, ${(p.capFin / 7).toFixed(0)})`, 'modules/day');
+  e('driver die bank', 'INTEG(bump completions after transit - SMT starts, desired driver bank)', 'die');
+  e('desired driver bank', `demand forecast / ${(p.ySmt * p.yFin).toFixed(4)} * ${p.drvBankWk * 7}`, 'die');
+  e('driver starts', `MIN(MAX(0, expected SMT use + (desired driver bank - driver die bank) / ${p.tInv * 7} + ${p.beta} * (desired driver supply line - driver supply line) / ${p.tSl * 7}) / ${R.base.yD.toFixed(4)}, ${(p.capDfab * p.drvDiePerWafer / 7).toFixed(0)})`, 'die/day');
+  e('capacitor stock', `INTEG(DELAY FIXED(capacitor orders, ${p.ctCapSup}, capacitor orders) * supplier allocation - SMT starts * ${p.capsPerModule}, ${p.capBankWk * 7} * expected SMT use * ${p.capsPerModule})`, 'capacitors');
+  e('capacitor orders', `MAX(0, expected cap use + (desired cap stock - capacitor stock) / ${p.tInv * 7} + ${p.beta} * (desired cap on order - caps on order) / ${p.tSl * 7})`, 'capacitors/day');
+  $('#eqs').textContent = L.join('\n');
+}
+$('#copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#eqs').textContent); $('#copied').textContent = 'Copied'; } catch (e) { $('#copied').textContent = 'Copy was blocked; select the text instead'; } });
+
+// ---- scrubber and play ----
+let timer = null;
+$('#wk').addEventListener('input', () => diagram());
+$('#play').addEventListener('click', () => {
+  if (timer) { clearInterval(timer); timer = null; $('#play').textContent = 'Play'; return; }
+  const el = $('#wk'); if (+el.value >= +el.max) el.value = 0;
+  $('#play').textContent = 'Pause';
+  timer = setInterval(() => { el.value = +el.value + 1; diagram(); if (+el.value >= +el.max) { clearInterval(timer); timer = null; $('#play').textContent = 'Play'; } }, 160);
+});
+
+function update() {
+  syncInputs();
+  R = simulate(P); R0 = simulate(P, { noDisrupt: true });
+  try { localStorage.setItem('module-sd-v1', JSON.stringify(P)); } catch (e) {}
+  const el = $('#wk'); el.max = R.W.length - 1;
+  if (el.dataset.auto !== 'no') el.value = Math.min(R.W.length - 1, P.dType !== 'none' ? P.dStart + P.dDur + 2 : P.stepPct ? P.stepWk + 20 : 0);
+  render();
+}
+$('#wk').addEventListener('pointerdown', () => { $('#wk').dataset.auto = 'no'; });
+update();
+}
+</script>
+</body>
+</html>
