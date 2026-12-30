@@ -55,10 +55,14 @@ async function makeLogins(state: State, companies: Company[], listIsClean: boole
     state.logins[company.key] = login;
     await writeState(state);
     try {
-      await email(`projectAccelerator.ai Beta Program: login for ${company.name}`, [
-        `Here is the login for ${company.name} to the projectAccelerator.ai Beta Program page.`,
+      // Leave ".ai" off the product name here: mail apps turn it into a link to
+      // that domain, and people click it instead of the page address.
+      await email(`projectAccelerator Beta Program: login for ${company.name}`, [
+        `Here is the login for ${company.name} to the projectAccelerator Beta Program.`,
         "",
-        `Page:      ${PAGE}`,
+        "Sign in here:",
+        PAGE,
+        "",
         `Username:  ${login.username}`,
         `Password:  ${password}`,
         "",
