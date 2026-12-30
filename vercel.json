@@ -1,4 +1,21 @@
 {
+  "crons": [
+    {
+      "path": "/api/beta/sync",
+      "schedule": "0 14 * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(beta|api/beta/.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    }
+  ],
   "redirects": [
     {
       "source": "/models/module-supply-chain-system-dynamics-model.html",
