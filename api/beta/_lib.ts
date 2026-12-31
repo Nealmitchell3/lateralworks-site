@@ -197,6 +197,17 @@ export async function record(kind: "signin" | "visit", login: Login): Promise<vo
   }).catch((error) => console.error("Usage was not recorded:", error?.message));
 }
 
+async function readHead(pathname: string): Promise<Uint8Array | null> {
+  const file = await get(pathname, { access: "private", headers: { Range: "bytes=0-65535" } });
+  if (!file || file.statusCode !== 200) return null;
+  // If the store ignored the range, do not pull in the whole video.
+  if (!file.headers.get("content-range")) {
+    await file.stream.cancel();
+    return null;
+  }
+  return new Uint8Array(await new Response(file.stream).arrayBuffer());
+}
+
 export async function readContent() {
-  return buildContent(await listFiles(), readText);
+  return buildContent(await listFiles(), readText, readHead);
 }

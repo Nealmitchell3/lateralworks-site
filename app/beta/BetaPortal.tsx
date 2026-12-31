@@ -3,15 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Chapter = { seconds: number; title: string };
-type Version = {
+type Video = {
+  kind: string;
+  title: string;
   version: string;
   uploadedAt: string;
+  seconds: number | null;
   src: string;
   notes: string[];
   chapters: Chapter[];
 };
 type About = { paragraphs: string[]; table: string[][] };
-type Content = { company: string; versions: Version[]; feedbackUrl: string | null; about: About | null };
+type Content = { company: string; videos: Video[]; feedbackUrl: string | null; about: About | null };
 type View = "loading" | "signed-out" | "signed-in" | "error";
 
 // On localhost the sign-in and video come from scripts/beta-local.mjs.
@@ -30,11 +33,8 @@ const day = (iso: string) =>
 export default function BetaPortal() {
   const [view, setView] = useState<View>("loading");
   const [content, setContent] = useState<Content | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
-  const video = useRef<HTMLVideoElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -83,19 +83,6 @@ export default function BetaPortal() {
     await fetch(`${API}/api/beta/logout`, { method: "POST" }).catch(() => null);
     setContent(null);
     setView("signed-out");
-  }
-
-  // The login may have changed while the page was open: check before blaming the video.
-  async function onVideoError() {
-    setVideoFailed(true);
-    await load();
-  }
-
-  function jump(seconds: number) {
-    if (!video.current) return;
-    video.current.currentTime = seconds;
-    video.current.play().catch(() => null);
-    video.current.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   const wrap = "max-w-8xl mx-auto px-6 lg:px-10";
@@ -156,111 +143,48 @@ export default function BetaPortal() {
     );
   }
 
-  const { company, versions, feedbackUrl, about } = content;
-  const current = versions.find((v) => v.version === selected) ?? versions[0];
+  const { company, videos, feedbackUrl, about } = content;
+
+  const feedback = (
+    <div className="bg-cream-dark p-6">
+      <h3 className="font-semibold text-navy text-base mb-2">Your feedback</h3>
+      {feedbackUrl ? (
+        <>
+          <p className="text-sm text-ink-secondary leading-relaxed mb-4">Tell us what works, what does not, and what is missing.</p>
+          <a href={feedbackUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[12px] font-semibold tracking-wider uppercase px-6 py-3 bg-navy text-white hover:bg-navy-light transition-colors">
+            Give feedback
+          </a>
+        </>
+      ) : (
+        <p className="text-sm text-ink-secondary leading-relaxed">The feedback link will be posted here.</p>
+      )}
+    </div>
+  );
 
   return (
     <section className="bg-cream py-12 lg:py-16">
       <div className={wrap}>
-        <p className="text-sm font-medium text-navy border-l-4 border-gold pl-3 mb-6">
-          Access provided to {company}
-        </p>
-        <div className="flex flex-wrap items-baseline justify-between gap-4 mb-6">
-          <h2 className="font-semibold tracking-tight text-navy text-2xl lg:text-3xl">
-            {current ? `Software demo, version ${current.version}` : "Software demos"}
-          </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-4 mb-8">
+          <p className="text-sm font-medium text-navy border-l-4 border-gold pl-3">
+            Access provided to {company}
+          </p>
           <button onClick={signOut} className="text-sm text-ink-secondary underline hover:text-navy">Sign out</button>
         </div>
 
-        {!current && <p className="text-sm text-ink-secondary">No demo has been posted yet.</p>}
+        {videos.length === 0 && <p className="text-sm text-ink-secondary">No demo has been posted yet.</p>}
 
-        {current && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-            <div className="lg:col-span-2 min-w-0">
-              <video
-                key={current.src}
-                ref={video}
-                src={`${API}${current.src}`}
-                controls
-                playsInline
-                preload="metadata"
-                controlsList="nodownload"
-                onError={onVideoError}
-                onLoadedMetadata={() => setVideoFailed(false)}
-                aria-label={`Software demo, version ${current.version}`}
-                className="w-full aspect-video bg-navy"
-              />
-              <div className="flex flex-wrap justify-between gap-2 mt-3 text-[13px] text-ink-secondary">
-                <span>Posted {day(current.uploadedAt)}</span>
-                <span>Provided to {company}. Proprietary and Confidential. © lateralworks</span>
-              </div>
-              {videoFailed && (
-                <p role="alert" className="mt-4 text-sm font-medium text-red-800">
-                  The video could not play. Reload the page and try again.
-                </p>
-              )}
-              {current.notes.length > 0 && (
-                <div className="mt-6 space-y-3 max-w-2xl">
-                  {current.notes.map((n, i) => (
-                    <p key={i} className="text-base font-light text-ink leading-relaxed">{n}</p>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-10">
-              {current.chapters.length > 0 && (
-                <div>
-                  <h3 className="font-semibold text-navy text-base mb-3">In this video</h3>
-                  <ol className="border-t border-border lg:max-h-[27rem] lg:overflow-y-auto">
-                    {current.chapters.map((c) => (
-                      <li key={c.seconds} className="border-b border-border">
-                        <button onClick={() => jump(c.seconds)} className="w-full flex gap-4 py-2.5 text-left text-sm text-navy hover:bg-cream-dark transition-colors">
-                          <span className="w-12 shrink-0 text-ink-secondary tabular-nums">{clock(c.seconds)}</span>
-                          <span>{c.title}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              )}
-
-              {versions.length > 1 && (
-                <div>
-                  <h3 className="font-semibold text-navy text-base mb-3">Versions</h3>
-                  <ul className="border-t border-border">
-                    {versions.map((v, i) => (
-                      <li key={v.version} className="border-b border-border">
-                        <button
-                          onClick={() => { setSelected(v.version); setVideoFailed(false); }}
-                          aria-current={v.version === current.version}
-                          className={`w-full flex justify-between gap-4 py-2.5 text-left text-sm text-navy hover:bg-cream-dark transition-colors ${v.version === current.version ? "font-semibold" : ""}`}
-                        >
-                          <span>Version {v.version}{i === 0 ? " (latest)" : ""}</span>
-                          <span className="text-ink-secondary font-normal">{day(v.uploadedAt)}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              <div className="bg-cream-dark p-6">
-                <h3 className="font-semibold text-navy text-base mb-2">Your feedback</h3>
-                {feedbackUrl ? (
-                  <>
-                    <p className="text-sm text-ink-secondary leading-relaxed mb-4">Tell us what works, what does not, and what is missing.</p>
-                    <a href={feedbackUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[12px] font-semibold tracking-wider uppercase px-6 py-3 bg-navy text-white hover:bg-navy-light transition-colors">
-                      Give feedback
-                    </a>
-                  </>
-                ) : (
-                  <p className="text-sm text-ink-secondary leading-relaxed">The feedback link will be posted here.</p>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+        {videos.map((v, i) => (
+          <VideoSection
+            key={v.src}
+            video={v}
+            next={videos[i + 1]}
+            company={company}
+            recheck={load}
+            className={i > 0 ? "mt-14 lg:mt-16 pt-10 border-t border-border" : ""}
+          >
+            {i === videos.length - 1 && feedback}
+          </VideoSection>
+        ))}
 
         {about && (
           <div className="mt-14 lg:mt-16 pt-10 border-t border-border">
@@ -300,5 +224,122 @@ export default function BetaPortal() {
         )}
       </div>
     </section>
+  );
+}
+
+function VideoSection({
+  video, next, company, recheck, className, children,
+}: {
+  video: Video;
+  next?: Video;
+  company: string;
+  recheck: () => Promise<void>;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const player = useRef<HTMLVideoElement>(null);
+  const [seconds, setSeconds] = useState(video.seconds);
+  const [failed, setFailed] = useState(false);
+  const name = `${video.title}, version ${video.version}`;
+  const { notes, chapters } = video;
+
+  // The login may have changed while the page was open: check before blaming the video.
+  async function onError() {
+    setFailed(true);
+    await recheck();
+  }
+
+  // One video at a time.
+  function onPlay() {
+    document.querySelectorAll("video").forEach((v) => {
+      if (v !== player.current) v.pause();
+    });
+  }
+
+  function jump(to: number) {
+    if (!player.current) return;
+    player.current.currentTime = to;
+    player.current.play().catch(() => null);
+    player.current.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  const description = notes.length > 0 && (
+    <div className="space-y-3 max-w-2xl">
+      {notes.map((n, i) => (
+        <p key={i} className="text-base font-light text-ink leading-relaxed">{n}</p>
+      ))}
+    </div>
+  );
+
+  return (
+    <div id={video.kind} className={`scroll-mt-24 ${className}`}>
+      <h2 className="font-semibold tracking-tight text-navy text-2xl lg:text-3xl mb-2">{video.title}</h2>
+      <p className="text-sm text-ink-secondary mb-6">
+        {seconds ? (
+          <>
+            <span className="font-semibold text-navy">Run time: {clock(Math.floor(seconds))} minutes</span>
+            <span aria-hidden="true" className="mx-2">|</span>
+          </>
+        ) : null}
+        Version {video.version}
+      </p>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+        <div className="lg:col-span-2 min-w-0">
+          <video
+            ref={player}
+            src={`${API}${video.src}`}
+            controls
+            playsInline
+            preload="metadata"
+            controlsList="nodownload"
+            onError={onError}
+            onPlay={onPlay}
+            onLoadedMetadata={(e) => {
+              setFailed(false);
+              if (!seconds && isFinite(e.currentTarget.duration)) setSeconds(e.currentTarget.duration);
+            }}
+            aria-label={name}
+            className="w-full aspect-video bg-navy"
+          />
+          <div className="flex flex-wrap justify-between gap-2 mt-3 text-[13px] text-ink-secondary">
+            <span>Posted {day(video.uploadedAt)}</span>
+            <span>Provided to {company}. Proprietary and Confidential. © lateralworks</span>
+          </div>
+          {failed && (
+            <p role="alert" className="mt-4 text-sm font-medium text-red-800">
+              The video could not play. Reload the page and try again.
+            </p>
+          )}
+          {chapters.length > 0 && description && <div className="mt-6">{description}</div>}
+        </div>
+
+        <div className="space-y-10">
+          {chapters.length > 0 ? (
+            <div>
+              <h3 className="font-semibold text-navy text-base mb-3">In this video</h3>
+              <ol className="border-t border-border lg:max-h-[27rem] lg:overflow-y-auto">
+                {chapters.map((c) => (
+                  <li key={c.seconds} className="border-b border-border">
+                    <button onClick={() => jump(c.seconds)} className="w-full flex gap-4 py-2.5 text-left text-sm text-navy hover:bg-cream-dark transition-colors">
+                      <span className="w-12 shrink-0 text-ink-secondary tabular-nums">{clock(c.seconds)}</span>
+                      <span>{c.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : (
+            description
+          )}
+          {next && (
+            <a href={`#${next.kind}`} className="inline-block text-sm font-semibold text-navy underline underline-offset-4 decoration-gold decoration-2 hover:text-ink-secondary">
+              Go to the {next.title.toLowerCase()}
+              {next.seconds ? ` (${clock(Math.floor(next.seconds))} minutes)` : ""}
+            </a>
+          )}
+          {children}
+        </div>
+      </div>
+    </div>
   );
 }

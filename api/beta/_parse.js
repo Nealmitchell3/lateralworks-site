@@ -1,7 +1,8 @@
 // Builds the beta page from file names. Used by the live functions and by
 // scripts/beta-local.mjs, so localhost and the live page follow the same rules.
-//   anything_rev1.1.mp4   the video for version 1.1
-//   anything_rev1.1.txt   optional notes; lines like "0:40 Title" become chapters
+//   anything_rev2.0.mp4             the full demo. Only the highest version is shown
+//   anything_highlights_rev1.0.mp4  the highlights video, shown first. Same rule
+//   the same name ending in .txt    optional notes; lines like "0:40 Title" become chapters
 //   feedback-link.txt     optional; the feedback link
 //   about.txt             optional; the product summary. Lines with "|" make a table
 //   companies.txt         who has access: "Company name | last day of access"
@@ -11,6 +12,31 @@ export function versionOf(pathname) {
   const name = pathname.split("/").pop() ?? "";
   const match = name.match(/(?:^|[^a-z])(?:revision|rev|version|ver|v)[ _.-]?(\d+(?:\.\d+)*)/i);
   return match ? match[1] : null;
+}
+
+// "highlight" anywhere in the file name makes it the highlights video.
+const KINDS = [
+  { kind: "highlights", title: "Highlights" },
+  { kind: "demo", title: "Full demo" },
+];
+/** @param {string} pathname */
+const kindOf = (pathname) =>
+  /highlight/i.test(pathname.split("/").pop() ?? "") ? "highlights" : "demo";
+
+/**
+ * The running time in seconds, read from the start of an .mp4 file. Null if it
+ * is not there; the page then asks the browser instead.
+ * @param {Uint8Array | null} head
+ */
+export function secondsOf(head) {
+  if (!head) return null;
+  const at = Buffer.from(head.buffer, head.byteOffset, head.byteLength);
+  const i = at.indexOf("mvhd");
+  if (i < 0 || i + 36 > at.length) return null;
+  const long = at[i + 4] === 1;
+  const scale = at.readUInt32BE(i + (long ? 24 : 16));
+  const length = long ? Number(at.readBigUInt64BE(i + 28)) : at.readUInt32BE(i + 20);
+  return scale && length ? length / scale : null;
 }
 
 /** @param {string} a @param {string} b */
@@ -60,43 +86,58 @@ function parseAbout(text) {
 /**
  * @param {{ pathname: string, uploadedAt: Date }[]} list
  * @param {(pathname: string) => Promise<string | null>} readText
+ * @param {(pathname: string) => Promise<Uint8Array | null>} readHead first bytes of a file
  */
-export async function buildContent(list, readText) {
+export async function buildContent(list, readText, readHead) {
   // Newest upload wins when the same version was uploaded twice.
   const files = [...list].sort((a, b) => +new Date(b.uploadedAt) - +new Date(a.uploadedAt));
 
-  /** @param {string} extension */
-  const newest = (extension) => {
-    const found = new Map();
-    for (const f of files) {
-      if (!f.pathname.toLowerCase().endsWith(extension)) continue;
-      const v = versionOf(f.pathname);
-      if (v && !found.has(v)) found.set(v, f);
-    }
-    return found;
-  };
   /** @param {RegExp} name */
   const readNewest = async (name) => {
     const file = files.find((f) => name.test(f.pathname));
     return file ? ((await readText(file.pathname)) ?? "").trim() : "";
   };
 
-  const texts = newest(".txt");
-  const versions = await Promise.all(
-    Array.from(newest(".mp4"), async ([version, file]) => {
-      const textFile = texts.get(version);
-      const text = textFile ? await readText(textFile.pathname) : null;
-      const uploadedAt = new Date(file.uploadedAt).toISOString();
-      const query = new URLSearchParams({ file: file.pathname, t: uploadedAt });
-      return { version, uploadedAt, src: `/api/beta/video?${query}`, ...parseNotes(text ?? "") };
-    })
-  );
-  versions.sort((a, b) => compareVersions(b.version, a.version));
+  /** @param {string} kind @param {string} extension @param {string} [version] */
+  const pick = (kind, extension, version) =>
+    files
+      .filter(({ pathname }) => {
+        const v = versionOf(pathname);
+        return (
+          v && pathname.toLowerCase().endsWith(extension) && kindOf(pathname) === kind &&
+          (!version || v === version)
+        );
+      })
+      // The sort keeps the newest upload first among files of the same version.
+      .sort((a, b) => compareVersions(versionOf(b.pathname) ?? "", versionOf(a.pathname) ?? ""))[0];
+
+  const videos = (
+    await Promise.all(
+      KINDS.map(async ({ kind, title }) => {
+        const file = pick(kind, ".mp4");
+        if (!file) return [];
+        const version = versionOf(file.pathname) ?? "";
+        const textFile = pick(kind, ".txt", version);
+        const [text, head] = await Promise.all([
+          textFile ? readText(textFile.pathname) : null,
+          readHead(file.pathname).catch(() => null),
+        ]);
+        const uploadedAt = new Date(file.uploadedAt).toISOString();
+        const query = new URLSearchParams({ file: file.pathname, t: uploadedAt });
+        return [{
+          kind, title, version, uploadedAt,
+          seconds: secondsOf(head),
+          src: `/api/beta/video?${query}`,
+          ...parseNotes(text ?? ""),
+        }];
+      })
+    )
+  ).flat();
 
   const link = await readNewest(/(^|\/)feedback-link[^/]*\.txt$/i);
   const about = await readNewest(/(^|\/)about[^/]*\.txt$/i);
   return {
-    versions,
+    videos,
     feedbackUrl: /^https:\/\/\S+$/.test(link) ? link : null,
     about: about ? parseAbout(about) : null,
   };

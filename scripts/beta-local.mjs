@@ -3,7 +3,7 @@
 // then open http://localhost:3000/beta and sign in with beta / local.
 // It answers only this computer, and plays no part in the live site.
 import { createReadStream } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { open, readdir, readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -54,7 +54,18 @@ createServer(async (req, res) => {
           uploadedAt: (await stat(path.join(folder, n))).mtime,
         }))
       );
-      const content = await buildContent(files, (n) => readFile(path.join(folder, n), "utf8"));
+      const readHead = async (n) => {
+        const file = await open(path.join(folder, n));
+        try {
+          const { buffer, bytesRead } = await file.read(Buffer.alloc(65536), 0, 65536, 0);
+          return buffer.subarray(0, bytesRead);
+        } finally {
+          await file.close();
+        }
+      };
+      const content = await buildContent(
+        files, (n) => readFile(path.join(folder, n), "utf8"), readHead
+      );
       return send(200, { company: "Practice Company", ...content });
     }
     if (url.pathname === "/api/beta/video") {
