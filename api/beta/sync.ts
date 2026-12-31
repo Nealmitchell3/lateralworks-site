@@ -9,8 +9,14 @@ import { today } from "./_parse.js";
 // the Run button in Vercel (Settings, Cron Jobs). It makes a login for each
 // person or company that is new on the list, and on Mondays sends the usage report.
 // A password goes to one place only: the login email. It is never logged,
-// returned, or put in the summary.
-const NOTIFY = process.env.BETA_NOTIFY_EMAIL || "neal.mitchell@lateralworks.com";
+// returned, or put in the summary or in the copies.
+//
+// BETA_NOTIFY_EMAIL can hold several addresses with commas between them. All of
+// them get the summary, the report and a copy of each person's login email. The
+// first is also where replies and company logins go.
+const COPIES = (process.env.BETA_NOTIFY_EMAIL || "neal.mitchell@lateralworks.com")
+  .split(",").map((a) => a.trim()).filter(Boolean);
+const NOTIFY = COPIES[0];
 const FROM = process.env.BETA_FROM_EMAIL || "lateralworks beta page <onboarding@resend.dev>";
 // Until BETA_FROM_EMAIL holds an address on a domain verified with Resend, mail can
 // only go to NOTIFY, so a person's login goes there to be forwarded instead.
@@ -19,7 +25,7 @@ const PAGE = "https://lateralworks.com/beta";
 const LOCK = "access/running";
 const DAY = 24 * 60 * 60 * 1000;
 
-async function email(subject: string, lines: string[], to = NOTIFY): Promise<void> {
+async function email(subject: string, lines: string[], to = COPIES): Promise<void> {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -27,7 +33,7 @@ async function email(subject: string, lines: string[], to = NOTIFY): Promise<voi
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: FROM, to: [to], reply_to: NOTIFY, subject, text: lines.join("\n"),
+      from: FROM, to, reply_to: NOTIFY, subject, text: lines.join("\n"),
     }),
   });
   if (!response.ok) throw new Error(`Email was refused with status ${response.status}`);
@@ -114,7 +120,7 @@ async function makeLogins(state: State, companies: Company[], listIsClean: boole
     await writeState(state);
     const { subject, lines } = loginEmail(entry, login.username, password);
     try {
-      await email(subject, lines, DIRECT && entry.email ? entry.email : NOTIFY);
+      await email(subject, lines, [DIRECT && entry.email ? entry.email : NOTIFY]);
       made.sent.push(entry);
     } catch (error) {
       console.error("A login email was refused:", (error as Error).message);
@@ -122,12 +128,23 @@ async function makeLogins(state: State, companies: Company[], listIsClean: boole
       else delete state.logins[entry.key];
       await writeState(state);
       made.failed.push(entry);
+      continue;
     }
+    if (!DIRECT || !entry.email) continue;
+    // The login itself has been delivered, so a copy that fails must not undo it.
+    const copy = loginEmail(entry, login.username, `(only ${entry.person} was sent this)`);
+    await email(`Copy: login email to ${entry.name}`, [
+      `This was sent to ${entry.person} at ${entry.email}. The password is left out of this copy.`,
+      "",
+      "----------",
+      "",
+      ...copy.lines,
+    ]).catch((error) => console.error("A copy was refused:", (error as Error).message));
   }
   return made;
 }
 
-// Tells Neal who was sent a login. No passwords.
+// Says who was sent a login. No passwords.
 async function summary({ sent, failed }: Made): Promise<void> {
   const direct = sent.filter((e) => DIRECT && e.email);
   if (!direct.length && !failed.length) return;
@@ -139,7 +156,7 @@ async function summary({ sent, failed }: Made): Promise<void> {
       ...(failed.length
         ? ["These were refused. Check the address in companies.txt. They will be tried again tomorrow morning, or when you press Run:", "", ...failed.map(row), ""]
         : []),
-      "Their replies come to you.",
+      `Their replies go to ${NOTIFY}.`,
     ]
   );
 }
