@@ -134,8 +134,8 @@ export default function BetaPortal() {
               </button>
             </form>
             <p className="text-[13px] text-ink-secondary leading-relaxed mt-6">
-              Each login belongs to one company. Please keep it inside yours. We record when each
-              login is used. If yours has stopped working, ask your lateralworks contact.
+              Your login is for you alone. Please do not share it. We record when each login is used.
+              If yours has stopped working, or a colleague needs one, ask your lateralworks contact.
             </p>
           </div>
         </div>

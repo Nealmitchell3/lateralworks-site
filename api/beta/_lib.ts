@@ -31,7 +31,16 @@ export type State = {
   lastReport?: string;
   lastProblems?: string;
 };
-export type Company = { key: string; name: string; ends: string; issue: string };
+// One line of companies.txt. "person" and "email" are empty for a company login.
+export type Company = {
+  key: string;
+  name: string;
+  company: string;
+  person: string;
+  email: string;
+  ends: string;
+  issue: string;
+};
 type StoredFile = { pathname: string; uploadedAt: Date };
 
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
@@ -104,7 +113,8 @@ const randomGroup = (length: number) =>
 export function newLogin(company: Company): { password: string; login: Login } {
   const password = [4, 4, 4, 4].map(randomGroup).join("-");
   const salt = randomBytes(16).toString("hex");
-  const word = company.key.replace(/[^a-z0-9]/g, "").slice(0, 12) || "beta";
+  const word =
+    (company.person || company.company).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12) || "beta";
   return {
     password,
     login: {
@@ -153,8 +163,8 @@ export async function checkPassword(
 }
 
 // ── Sessions ──
-// Each cookie is signed with its own company's key: replacing or removing one
-// login signs out that company and nobody else.
+// Each cookie is signed with its own login's key: replacing or removing one
+// login signs out whoever uses it and nobody else.
 
 const sign = (value: string, key: string) =>
   createHmac("sha256", key).update(value).digest("hex");

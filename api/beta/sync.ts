@@ -7,22 +7,28 @@ import { today } from "./_parse.js";
 
 // Runs every morning from the "crons" entry in vercel.json, and on demand from
 // the Run button in Vercel (Settings, Cron Jobs). It makes a login for each
-// company that is new on the list, and on Mondays sends the usage report.
-// A password goes to one place only: the email. It is never logged or returned.
+// person or company that is new on the list, and on Mondays sends the usage report.
+// A password goes to one place only: the login email. It is never logged,
+// returned, or put in the summary.
 const NOTIFY = process.env.BETA_NOTIFY_EMAIL || "neal.mitchell@lateralworks.com";
 const FROM = process.env.BETA_FROM_EMAIL || "lateralworks beta page <onboarding@resend.dev>";
+// Until BETA_FROM_EMAIL holds an address on a domain verified with Resend, mail can
+// only go to NOTIFY, so a person's login goes there to be forwarded instead.
+const DIRECT = Boolean(process.env.BETA_FROM_EMAIL);
 const PAGE = "https://lateralworks.com/beta";
 const LOCK = "access/running";
 const DAY = 24 * 60 * 60 * 1000;
 
-async function email(subject: string, lines: string[]): Promise<void> {
+async function email(subject: string, lines: string[], to = NOTIFY): Promise<void> {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ from: FROM, to: [NOTIFY], subject, text: lines.join("\n") }),
+    body: JSON.stringify({
+      from: FROM, to: [to], reply_to: NOTIFY, subject, text: lines.join("\n"),
+    }),
   });
   if (!response.ok) throw new Error(`Email was refused with status ${response.status}`);
   // Stay under the email service's limit on messages per second.
@@ -36,8 +42,59 @@ const longDate = (iso: string) =>
 const daysUntil = (iso: string) => Math.round((Date.parse(iso) - Date.parse(today())) / DAY);
 const times = (n: number) => (n === 1 ? "1 time" : `${n} times`);
 
-async function makeLogins(state: State, companies: Company[], listIsClean: boolean): Promise<number> {
-  // A company taken off the list has already lost access; here its login is
+// Leave ".ai" off the product name in these: mail apps turn it into a link to
+// that domain, and people click it instead of the page address.
+function loginEmail(entry: Company, username: string, password: string) {
+  const login = [
+    "Sign in here:",
+    PAGE,
+    "",
+    `Username:  ${username}`,
+    `Password:  ${password}`,
+    "",
+    `Your login works through ${longDate(entry.ends)}.`,
+    "",
+  ];
+  if (!entry.person) {
+    return {
+      subject: `projectAccelerator Beta Program: login for ${entry.name}`,
+      lines: [
+        `Here is the login for ${entry.name} to the projectAccelerator Beta Program.`,
+        "",
+        ...login,
+        `It is for ${entry.name} only. The page is private, and shows lateralworks development work that is proprietary and confidential. Please do not share the login, or anything you see there, outside your company. We record when each login is used.`,
+        "",
+        "lateralworks",
+      ],
+    };
+  }
+  return {
+    subject: DIRECT
+      ? "Your login to the projectAccelerator beta page"
+      : `projectAccelerator Beta Program: login for ${entry.name}`,
+    lines: [
+      `Hi ${entry.person.split(/\s+/)[0]},`,
+      "",
+      "Neal Mitchell at lateralworks has invited you to see projectAccelerator, the new cloud version of our project planning tools. It is still a prototype, so what you tell us now can change it.",
+      "",
+      ...login,
+      "Start with the highlights video. It runs less than three minutes. The full demo is below it, and you can jump to any chapter.",
+      "",
+      "Tell us what works, what does not, and what is missing. Reply to this email and it goes to Neal.",
+      "",
+      `This login is for you alone, and we record when it is used. The page is private and shows work that is proprietary and confidential, so please do not share the login, or anything you see there, outside ${entry.company}. If a colleague should see it, ask Neal for a login for them.`,
+      "",
+      "lateralworks",
+      "",
+      "This email was sent automatically by the lateralworks beta page.",
+    ],
+  };
+}
+
+type Made = { sent: Company[]; failed: Company[] };
+
+async function makeLogins(state: State, companies: Company[], listIsClean: boolean): Promise<Made> {
+  // Someone taken off the list has already lost access; here the login is
   // deleted for good. Skipped while the list is missing, empty or has a line that
   // cannot be read, so a typo never wipes a login that should come back.
   if (listIsClean) {
@@ -45,42 +102,46 @@ async function makeLogins(state: State, companies: Company[], listIsClean: boole
       if (!companies.some((c) => c.key === key)) delete state.logins[key];
     }
   }
-  let made = 0;
-  for (const company of companies) {
-    if (state.logins[company.key]?.issue === company.issue || today() > company.ends) continue;
-    const { password, login } = newLogin(company);
-    // Saved first, then emailed. If the email fails, the login is taken back out
-    // and made again on the next run, so no login exists that nobody received.
-    const before = state.logins[company.key];
-    state.logins[company.key] = login;
+  const made: Made = { sent: [], failed: [] };
+  for (const entry of companies) {
+    if (state.logins[entry.key]?.issue === entry.issue || today() > entry.ends) continue;
+    const { password, login } = newLogin(entry);
+    // Saved first, then emailed. If the email is refused, the login is taken back
+    // out and made again on the next run, so no login exists that nobody received.
+    // One bad address does not hold up the others.
+    const before = state.logins[entry.key];
+    state.logins[entry.key] = login;
     await writeState(state);
+    const { subject, lines } = loginEmail(entry, login.username, password);
     try {
-      // Leave ".ai" off the product name here: mail apps turn it into a link to
-      // that domain, and people click it instead of the page address.
-      await email(`projectAccelerator Beta Program: login for ${company.name}`, [
-        `Here is the login for ${company.name} to the projectAccelerator Beta Program.`,
-        "",
-        "Sign in here:",
-        PAGE,
-        "",
-        `Username:  ${login.username}`,
-        `Password:  ${password}`,
-        "",
-        `This login works through ${longDate(company.ends)}.`,
-        "",
-        `It is for ${company.name} only. The page is private, and shows lateralworks development work that is proprietary and confidential. Please do not share the login, or anything you see there, outside your company. We record when each login is used.`,
-        "",
-        "lateralworks",
-      ]);
+      await email(subject, lines, DIRECT && entry.email ? entry.email : NOTIFY);
+      made.sent.push(entry);
     } catch (error) {
-      if (before) state.logins[company.key] = before;
-      else delete state.logins[company.key];
+      console.error("A login email was refused:", (error as Error).message);
+      if (before) state.logins[entry.key] = before;
+      else delete state.logins[entry.key];
       await writeState(state);
-      throw error;
+      made.failed.push(entry);
     }
-    made++;
   }
   return made;
+}
+
+// Tells Neal who was sent a login. No passwords.
+async function summary({ sent, failed }: Made): Promise<void> {
+  const direct = sent.filter((e) => DIRECT && e.email);
+  if (!direct.length && !failed.length) return;
+  const row = (e: Company) => `  ${e.name}${e.email ? `, ${e.email}` : ""}, through ${longDate(e.ends)}`;
+  await email(
+    failed.length ? "Beta page: some login emails were not sent" : "Beta page: login emails sent",
+    [
+      ...(direct.length ? ["A login was sent to:", "", ...direct.map(row), ""] : []),
+      ...(failed.length
+        ? ["These were refused. Check the address in companies.txt. They will be tried again tomorrow morning, or when you press Run:", "", ...failed.map(row), ""]
+        : []),
+      "Their replies come to you.",
+    ]
+  );
 }
 
 async function report(state: State, companies: Company[]): Promise<void> {
@@ -89,24 +150,29 @@ async function report(state: State, companies: Company[]): Promise<void> {
     return { id, kind, at: +new Date(f.uploadedAt) };
   });
   const weekAgo = Date.now() - 7 * DAY;
-  const lines = companies.flatMap((company) => {
-    const login = state.logins[company.key];
-    const mine = usage.filter((u) => u.id === login?.id);
-    const recent = (kind: string) => mine.filter((u) => u.kind === kind && u.at > weekAgo).length;
-    const last = Math.max(0, ...mine.map((u) => u.at));
-    const left = daysUntil(company.ends);
-    return [
-      company.name,
-      `  Past 7 days: signed in ${times(recent("signin"))}, opened the page ${times(recent("visit"))}`,
-      last
-        ? `  Last used: ${new Date(last).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", month: "long", day: "numeric", year: "numeric" })}`
-        : "  Last used: never",
-      left < 0
-        ? `  Access ended ${longDate(company.ends)}`
-        : `  Access ends ${longDate(company.ends)}${left <= 14 ? ` (ENDS SOON: ${left === 0 ? "today" : `${left} day${left === 1 ? "" : "s"}`})` : ""}`,
-      "",
-    ];
-  });
+  const groups = new Map<string, Company[]>();
+  for (const entry of companies) groups.set(entry.company, [...(groups.get(entry.company) ?? []), entry]);
+  const lines = Array.from(groups).flatMap(([company, entries]) => [
+    company,
+    ...entries.flatMap((entry) => {
+      const mine = usage.filter((u) => u.id === state.logins[entry.key]?.id);
+      const recent = (kind: string) => mine.filter((u) => u.kind === kind && u.at > weekAgo).length;
+      const last = Math.max(0, ...mine.map((u) => u.at));
+      const left = daysUntil(entry.ends);
+      const lastUsed = last
+        ? new Date(last).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", month: "long", day: "numeric", year: "numeric" })
+        : "never";
+      return [
+        `  ${entry.person || "Company login"}`,
+        `    Past 7 days: signed in ${times(recent("signin"))}, opened the page ${times(recent("visit"))}`,
+        `    Last used: ${lastUsed}`,
+        left < 0
+          ? `    Access ended ${longDate(entry.ends)}`
+          : `    Access ends ${longDate(entry.ends)}${left <= 14 ? ` (ENDS SOON: ${left === 0 ? "today" : `${left} day${left === 1 ? "" : "s"}`})` : ""}`,
+      ];
+    }),
+    "",
+  ]);
   await email("Beta page: who used it this week", [
     ...lines,
     `Page: ${PAGE}`,
@@ -138,6 +204,8 @@ export async function GET(request: Request) {
     const [state, { companies, problems }] = await Promise.all([readState(), readCompanies()]);
     const made = await makeLogins(state, companies, companies.length > 0 && problems.length === 0);
 
+    await summary(made);
+
     const found = problems.join("\n");
     if (found && found !== state.lastProblems) {
       await email("Beta page: a line in companies.txt needs fixing", [
@@ -145,7 +213,8 @@ export async function GET(request: Request) {
         "",
         ...problems.map((p) => `  ${p}`),
         "",
-        "Each line should look like this:  Company name | 2027-03-31",
+        "Each line should look like this:",
+        "  Company | Person | email address | 2027-03-31",
       ]);
     }
     state.lastProblems = found;
@@ -157,7 +226,7 @@ export async function GET(request: Request) {
       state.lastReport = today();
     }
     await writeState(state);
-    return json({ ok: true, companies: companies.length, loginsMade: made, problems: problems.length, reported });
+    return json({ ok: true, companies: companies.length, loginsMade: made.sent.length, refused: made.failed.length, problems: problems.length, reported });
   } finally {
     await del(LOCK).catch(() => null);
   }

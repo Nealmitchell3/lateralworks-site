@@ -5,7 +5,7 @@
 //   the same name ending in .txt    optional notes; lines like "0:40 Title" become chapters
 //   feedback-link.txt     optional; the feedback link
 //   about.txt             optional; the product summary. Lines with "|" make a table
-//   companies.txt         who has access: "Company name | last day of access"
+//   companies.txt         who has access; see parseCompanies below
 
 /** @param {string} pathname */
 export function versionOf(pathname) {
@@ -159,25 +159,40 @@ function isoDate(text) {
 /** @param {string} name */
 const keyOf = (name) => name.toLowerCase().replace(/\s+/g, " ").trim();
 
+const EMAIL = /^[^\s@|<>,;]+@[^\s@|<>,;]+\.[^\s@|<>,;]+$/;
+
 /**
- * Lines: "Company | last day" or "Company | last day | 2". Changing the number
- * at the end replaces that company's login. Lines starting with # are ignored.
- * A line that cannot be read gives no access and is reported.
+ * One line for each login:
+ *   Company | Person | email | last day        a login for one person, emailed to them
+ *   Company | last day                         one login for a whole company
+ * A number at the end ("| 2") replaces that login when it changes. Lines that
+ * start with # are ignored. A line that cannot be read gives no access and is
+ * reported.
  * @param {string} text
  */
 export function parseCompanies(text) {
-  /** @type {{ key: string, name: string, ends: string, issue: string }[]} */
+  /** @type {{ key: string, name: string, company: string, person: string, email: string, ends: string, issue: string }[]} */
   const companies = [];
   /** @type {string[]} */
   const problems = [];
   for (const line of linesOf(text)) {
     if (line.startsWith("#")) continue;
-    const [name = "", last = "", issue = "", ...rest] = line.split("|").map((c) => c.trim());
+    const cells = line.split("|").map((c) => c.trim());
+    // Four or more parts, or an @ anywhere, means a line for one person.
+    const personal = cells.length > 3 || line.includes("@");
+    const [company = "", person = "", email = "", last = "", issue = "", ...rest] = personal
+      ? cells
+      : [cells[0], "", "", cells[1], cells[2]];
     const ends = isoDate(last);
-    const key = keyOf(name);
-    if (!key || !ends || rest.length) problems.push(line);
-    else if (companies.some((c) => c.key === key)) problems.push(`${line} (listed twice)`);
-    else companies.push({ key, name, ends, issue: issue || "1" });
+    const key = personal ? email.toLowerCase() : keyOf(company);
+    if (!company || !ends || rest.length || (personal && (!person || !EMAIL.test(email)))) {
+      problems.push(line);
+    } else if (companies.some((c) => c.key === key)) {
+      problems.push(`${line} (listed twice)`);
+    } else {
+      const name = personal ? `${person}, ${company}` : company;
+      companies.push({ key, name, company, person, email, ends, issue: issue || "1" });
+    }
   }
   return { companies, problems };
 }

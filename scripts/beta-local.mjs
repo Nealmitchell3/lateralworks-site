@@ -66,7 +66,7 @@ createServer(async (req, res) => {
       const content = await buildContent(
         files, (n) => readFile(path.join(folder, n), "utf8"), readHead
       );
-      return send(200, { company: "Practice Company", ...content });
+      return send(200, { company: "Pat Example, Practice Company", ...content });
     }
     if (url.pathname === "/api/beta/video") {
       const name = url.searchParams.get("file") ?? "";
